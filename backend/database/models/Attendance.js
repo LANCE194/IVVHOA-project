@@ -81,6 +81,6 @@ export const Attendance = {
   // Undo a scan entirely — removes the record so the member can scan again.
   delete(id) {
     const result = db.prepare('DELETE FROM attendance WHERE id = ?').run(id);
-    return { deleted: result.changes };
+    return { deleted: result.changes.. };
   }
 };
