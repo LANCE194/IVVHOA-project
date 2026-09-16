@@ -1,0 +1,826 @@
+/* ============================================================
+   IVVHOA AttendTrack — Theme
+   Design system: dark "rustic seal" canvas — deep brown-black
+   ground with an orange -> red -> brown/green -> blue accent
+   family sampled directly from the IVVHOA seal artwork
+   ============================================================ */
+
+:root {
+  /* Brand / neutrals — dark surface system */
+  --ivgva-navy: #E4E3E0;
+  /* headings — light gray ring, light on dark */
+  --ivgva-black: #D6D3C9;
+  /* body text — warm light neutral on dark */
+  --ivgva-white: #FFFFFF;
+  /* text on solid color fills (buttons/badges) */
+  --ivgva-offwhite: #241F17;
+  /* legacy alias, now a panel tone */
+
+  /* Page canvas */
+  --ivgva-bg-1: #2B2417;
+  /* top of page gradient */
+  --ivgva-bg-2: #1F1A11;
+  /* mid */
+  --ivgva-bg-3: #14100A;
+  /* bottom, darkest (matches sampled outline #1B1A12) */
+
+  /* Panels / cards */
+  --ivgva-panel: #241F17;
+  /* card surface, sits above page bg */
+  --ivgva-panel-hover: #2E2820;
+  --ivgva-panel-muted: rgba(228, 227, 224, 0.04);
+
+  /* Accents — sampled from the IVVHOA seal */
+  --ivgva-purple: #E37F1C;
+  /* primary interactive — orange (rope) */
+  --ivgva-purple-hover: #C86B10;
+  --ivgva-purple-active: #B15D0C;
+  --ivgva-purple-focus: rgba(227, 127, 28, 0.25);
+  --ivgva-magenta: #CE261E;
+  /* secondary CTA / notifications — red */
+  --ivgva-magenta-hover: #B31F18;
+  --ivgva-magenta-active: #991A14;
+  --ivgva-magenta-focus: rgba(206, 38, 30, 0.22);
+  --ivgva-orange: #F5E711;
+  /* warning / tertiary CTA — yellow (sun) */
+  --ivgva-orange-hover: #DFC80D;
+  --ivgva-orange-active: #C7B00B;
+  --ivgva-orange-focus: rgba(245, 231, 17, 0.22);
+  --ivgva-blue: #177FE1;
+  /* info / links — blue (river/sky) */
+  --ivgva-blue-hover: #1368BD;
+  --ivgva-blue-active: #0F559C;
+  --ivgva-blue-focus: rgba(23, 127, 225, 0.24);
+  --ivgva-deep-purple: #8E6A46;
+  /* elevated / premium moments — brown (mountain) */
+  --ivgva-deep-purple-hover: #7A5A3A;
+  --ivgva-deep-purple-active: #664B30;
+  --ivgva-deep-purple-focus: rgba(142, 106, 70, 0.22);
+  --ivgva-yellow: #D29F7A;
+  /* highlight, sparingly — tan */
+  --ivgva-muted-purple: #82A8AC;
+  /* steel blue-gray */
+  --ivgva-muted-purple-hover: #6F9296;
+  --ivgva-muted-purple-active: #5C7C80;
+
+  /* Signature gradient — blue (river) -> green (hills) -> orange (rope) -> yellow (sun) */
+  --ivgva-gradient-brand: linear-gradient(135deg, #177FE1 0%, #0A9D23 35%, #E37F1C 70%, #F5E711 100%);
+  --ivgva-gradient-brand-vertical: linear-gradient(180deg, #177FE1 0%, #0A9D23 40%, #E37F1C 75%, #F5E711 100%);
+
+  /* Status */
+  --ivgva-success: #0A9D23;
+  --ivgva-success-hover: #088019;
+  --ivgva-success-bg: rgba(10, 157, 35, 0.14);
+  --ivgva-warning: #F5E711;
+  --ivgva-warning-hover: #DFC80D;
+  --ivgva-warning-bg: rgba(245, 231, 17, 0.16);
+  --ivgva-info: #177FE1;
+  --ivgva-info-hover: #1368BD;
+  --ivgva-info-bg: rgba(23, 127, 225, 0.16);
+  --ivgva-danger: #CE261E;
+  --ivgva-danger-hover: #B31F18;
+  --ivgva-danger-bg: rgba(206, 38, 30, 0.16);
+
+  /* Grays / borders — full scale, dark to light (inverted for dark UI) */
+  --ivgva-gray-50: #1F1911;
+  --ivgva-gray-100: #2A2318;
+  --ivgva-gray-200: #382D1E;
+  --ivgva-gray-300: #554630;
+  /* dark brown/olive, sampled directly */
+  --ivgva-gray-400: #74624A;
+  --ivgva-gray-500: #93826A;
+  --ivgva-gray-600: #B3A68F;
+  /* secondary text */
+  --ivgva-gray-700: #CBC0AC;
+  --ivgva-gray-800: #DDD6C6;
+  --ivgva-gray-900: #E4E3E0;
+  /* light gray ring, sampled directly */
+
+  --ivgva-gray: #B3A68F;
+  /* secondary text */
+  --ivgva-text-disabled: #6B5C46;
+  --ivgva-border: rgba(228, 227, 224, 0.09);
+  /* subtle borders / dividers */
+  --ivgva-border-strong: rgba(228, 227, 224, 0.18);
+  /* hover borders */
+  --ivgva-surface-muted: rgba(228, 227, 224, 0.06);
+  /* hover bg, disabled */
+
+  /* Legacy alias kept so older var(--ivgva-muted) references don't break */
+  --ivgva-muted: #B3A68F;
+  --ivgva-green: #0A9D23;
+  --ivgva-green-dark: #2A2318;
+  --ivgva-red: #CE261E;
+
+  /* Radius */
+  --ivgva-radius-sm: 3px;
+  /* badges */
+  --ivgva-radius-md: 8px;
+  /* buttons, inputs, cards */
+  --ivgva-radius-lg: 12px;
+  /* elevated cards, modals */
+  --ivgva-radius-xl: 16px;
+  /* large modals, sheets */
+  --ivgva-radius-pill: 99px;
+
+  /* Shadows — soft color glow instead of dark-on-light shadow */
+  --ivgva-shadow-card: rgba(0, 0, 0, 0.35) 0px 4px 14px 0px;
+  --ivgva-shadow-elevated:
+    rgba(227, 127, 28, 0.18) 0px 1px 1px -0.5px,
+    rgba(227, 127, 28, 0.18) 0px 3px 3px -1.5px,
+    rgba(227, 127, 28, 0.18) 0px 6px 6px -3px,
+    rgba(0, 0, 0, 0.4) 0px 12px 24px -6px;
+  --ivgva-shadow-dropdown:
+    rgba(0, 0, 0, 0.5) -20px -8px 30px 0px,
+    rgba(0, 0, 0, 0.55) -6px -2px 16px 0px;
+  --ivgva-shadow-glow-purple: 0 0 0 1px rgba(227, 127, 28, 0.35), 0 8px 24px rgba(227, 127, 28, 0.25);
+
+  /* Type */
+  --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Sometype Mono', 'Courier New', monospace;
+
+  /* Spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-12: 48px;
+  --space-14: 56px;
+  /* Layout dimensions */
+  --sidebar-width: 250px;
+  --sidebar-collapsed-width: 72px;
+  --topbar-height: 64px;
+  --bottom-nav-height: 68px;
+
+  /* Base font size — controlled via Settings > Display */
+  --ivgva-base-font-size: 14px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--ivgva-base-font-size);
+  color: var(--ivgva-black);
+  background:
+    radial-gradient(1200px 600px at 15% -10%, rgba(227, 127, 28, 0.22), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(10, 157, 35, 0.14), transparent 55%),
+    linear-gradient(180deg, var(--ivgva-bg-1) 0%, var(--ivgva-bg-2) 45%, var(--ivgva-bg-3) 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  color: var(--ivgva-navy);
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(26px, 4vw + 12px, 38px);
+  font-weight: 650;
+  line-height: 1.16;
+}
+
+h2 {
+  font-size: clamp(20px, 2.4vw + 12px, 26px);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+h3 {
+  font-size: clamp(15px, 1vw + 11px, 16px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* ---------- Card ---------- */
+.card {
+  background: var(--ivgva-panel);
+  color: var(--ivgva-navy);
+  padding: var(--space-6);
+  border-radius: var(--ivgva-radius-md);
+  border: 1px solid var(--ivgva-border);
+  box-shadow: var(--ivgva-shadow-card);
+  font-family: var(--font-body);
+}
+
+.card-elevated {
+  background: var(--ivgva-panel);
+  color: var(--ivgva-navy);
+  padding: var(--space-6);
+  border-radius: var(--ivgva-radius-lg);
+  border: 1px solid var(--ivgva-border);
+  box-shadow: var(--ivgva-shadow-elevated);
+}
+
+.card-subtle {
+  background: var(--ivgva-panel);
+  color: var(--ivgva-navy);
+  padding: var(--space-5);
+  border-radius: var(--ivgva-radius-md);
+  border: 1px solid var(--ivgva-border);
+  box-shadow: var(--ivgva-shadow-card);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  font-family: var(--font-display);
+  font-size: 1.143em;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 0.75em 1.25em;
+  border-radius: var(--ivgva-radius-md);
+  border: none;
+  background: var(--ivgva-gradient-brand);
+  color: var(--ivgva-white);
+  box-shadow: var(--ivgva-shadow-glow-purple);
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.btn:hover {
+  filter: brightness(1.08);
+}
+
+.btn:active {
+  filter: brightness(0.95);
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  background: var(--ivgva-surface-muted);
+  color: var(--ivgva-gray);
+  box-shadow: none;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.btn-outline {
+  font-family: var(--font-display);
+  font-size: 1.143em;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 0.75em 1.25em;
+  border-radius: var(--ivgva-radius-md);
+  background: var(--ivgva-panel-muted);
+  color: var(--ivgva-navy);
+  border: 1px solid var(--ivgva-border);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-outline:hover {
+  background-color: var(--ivgva-panel-hover);
+  border-color: var(--ivgva-border-strong);
+}
+
+.btn-outline:active {
+  background-color: var(--ivgva-surface-muted);
+}
+
+.btn-outline:disabled {
+  background-color: var(--ivgva-surface-muted);
+  color: var(--ivgva-text-disabled);
+  border-color: var(--ivgva-border);
+  cursor: not-allowed;
+}
+
+.btn-ghost {
+  font-family: var(--font-display);
+  font-size: 1.143em;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 0.75em 1.25em;
+  border-radius: var(--ivgva-radius-md);
+  background: transparent;
+  color: var(--ivgva-navy);
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.btn-ghost:hover {
+  background-color: var(--ivgva-panel-muted);
+}
+
+.btn-ghost:active {
+  background-color: var(--ivgva-surface-muted);
+}
+
+.btn-active {
+  font-family: var(--font-display);
+  font-size: 1.143em;
+  font-weight: 600;
+  line-height: 1.5;
+  padding: 0.75em 1.25em;
+  border-radius: var(--ivgva-radius-md);
+  border: 2px solid var(--ivgva-purple);
+  background: var(--ivgva-purple);
+  color: var(--ivgva-white);
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(227, 127, 28, 0.3);
+}
+
+/* ---------- Small Buttons ---------- */
+.btn-sm {
+  font-family: var(--font-display);
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 5px 12px;
+  border-radius: var(--ivgva-radius-md);
+  border: 1px solid var(--ivgva-border);
+  background: var(--ivgva-panel-muted);
+  color: var(--ivgva-navy);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-sm:hover {
+  background-color: var(--ivgva-panel-hover);
+  border-color: var(--ivgva-border-strong);
+}
+
+.btn-sm:active {
+  background-color: var(--ivgva-surface-muted);
+}
+
+.btn-danger-sm {
+  font-family: var(--font-display);
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 5px 12px;
+  border-radius: var(--ivgva-radius-md);
+  border: 1px solid var(--ivgva-magenta-focus);
+  background: var(--ivgva-magenta-focus);
+  color: var(--ivgva-magenta);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.btn-danger-sm:hover {
+  background-color: rgba(206, 38, 30, 0.35);
+  border-color: var(--ivgva-magenta);
+}
+
+.btn-danger-sm:active {
+  background-color: rgba(206, 38, 30, 0.45);
+}
+
+/* ---------- Inputs ---------- */
+.input {
+  font-family: var(--font-body);
+  font-size: 1em;
+  line-height: 1.4;
+  padding: 0.75em 1em;
+  border-radius: var(--ivgva-radius-md);
+  border: 1px solid var(--ivgva-border);
+  background: var(--ivgva-panel-muted);
+  color: var(--ivgva-navy);
+  width: 100%;
+}
+
+.input::placeholder {
+  color: var(--ivgva-text-disabled);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--ivgva-purple);
+  box-shadow: 0px 0px 0px 2px var(--ivgva-purple-focus);
+}
+
+.input:disabled {
+  background: var(--ivgva-surface-muted);
+  color: var(--ivgva-text-disabled);
+  cursor: not-allowed;
+}
+
+label {
+  font-family: var(--font-body);
+  font-size: 1em;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--ivgva-navy);
+  margin-bottom: var(--space-2);
+  display: inline-block;
+}
+
+/* ---------- Badges ---------- */
+.badge {
+  display: inline-block;
+  font-family: var(--font-body);
+  font-size: 0.857em;
+  font-weight: 600;
+  line-height: 1.14;
+  padding: 0.286em 0.571em;
+  border-radius: var(--ivgva-radius-sm);
+  color: var(--ivgva-white);
+  background: var(--ivgva-surface-muted);
+}
+
+.badge-present,
+.badge-success {
+  background: var(--ivgva-success);
+  color: #06281F;
+}
+
+.badge-late,
+.badge-warning {
+  background: var(--ivgva-warning);
+  color: #3A1C00;
+}
+
+.badge-absent,
+.badge-danger {
+  background: var(--ivgva-danger);
+  color: #390714;
+}
+
+.badge-info {
+  background: var(--ivgva-info);
+  color: #04102B;
+}
+
+.badge-default {
+  background: var(--ivgva-surface-muted);
+  color: var(--ivgva-navy);
+}
+
+/* ============================================================
+   Flat Table Design System
+   ============================================================ */
+
+.table-wrapper {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1em;
+  border-spacing: 0;
+}
+
+.table thead th {
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 0.786em;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--ivgva-muted);
+  background: var(--ivgva-panel-muted);
+  border-bottom: none;
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  transition: background-color 0.12s ease;
+  border-bottom: none;
+}
+
+.table tbody tr:hover {
+  background-color: var(--ivgva-panel-hover);
+}
+
+.table tbody tr:nth-child(even) {
+  background-color: rgba(228, 227, 224, 0.02);
+}
+
+.table tbody tr:nth-child(even):hover {
+  background-color: var(--ivgva-panel-hover);
+}
+
+.table td {
+  padding: 14px 16px;
+  vertical-align: middle;
+  border-bottom: none;
+  color: var(--ivgva-navy);
+}
+
+.table-empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--ivgva-muted);
+  font-size: 14px;
+}
+
+/* Flat badge — borderless pill */
+.badge-flat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--ivgva-radius-pill);
+  line-height: 1;
+}
+
+.badge-flat::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.badge-flat-success { background: var(--ivgva-success-bg); color: var(--ivgva-success); }
+.badge-flat-success::before { background: var(--ivgva-success); }
+
+.badge-flat-danger { background: var(--ivgva-danger-bg); color: var(--ivgva-danger); }
+.badge-flat-danger::before { background: var(--ivgva-danger); }
+
+.badge-flat-warning { background: var(--ivgva-warning-bg); color: var(--ivgva-warning); }
+.badge-flat-warning::before { background: var(--ivgva-warning); }
+
+.badge-flat-info { background: var(--ivgva-info-bg); color: var(--ivgva-info); }
+.badge-flat-info::before { background: var(--ivgva-info); }
+
+.badge-flat-default { background: var(--ivgva-surface-muted); color: var(--ivgva-muted); }
+.badge-flat-default::before { background: var(--ivgva-muted); }
+
+/* ============================================================
+   Responsive layer
+   Mobile-first adjustments layered on top of the desktop-default
+   rules above. Typography already scales fluidly via clamp();
+   this section handles spacing, touch targets, and layout density.
+   ============================================================ */
+
+/* Utility: a fluid content wrapper that never gets too wide on
+   desktop or too tight on mobile. Apply to your page-level
+   containers instead of hardcoding max-width per page. */
+.container-fluid {
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 40px);
+}
+
+/* Large desktop / wide monitors — slightly roomier cards */
+@media (min-width: 1440px) {
+
+  .card,
+  .card-elevated,
+  .card-subtle {
+    padding: var(--space-8);
+  }
+}
+
+/* Tablet */
+@media (max-width: 1024px) {
+
+  .card,
+  .card-elevated {
+    padding: var(--space-5);
+  }
+}
+
+/* Mobile — tighten padding, ensure touch targets stay comfortable */
+@media (max-width: 640px) {
+
+  .card,
+  .card-elevated,
+  .card-subtle {
+    padding: var(--space-4);
+    border-radius: var(--ivgva-radius-md);
+  }
+
+  .btn,
+  .btn-outline,
+  .btn-ghost {
+    width: 100%;
+    padding: 0.875em 1.125em;
+    /* slightly taller for comfortable tap targets */
+    font-size: 1.071em;
+  }
+
+  .input {
+    padding: 0.875em 0.875em;
+    /* taller tap target, avoids iOS zoom-on-focus at 16px+ */
+    font-size: 1.143em;
+  }
+
+  label {
+    font-size: 0.929em;
+  }
+
+  .badge {
+    font-size: 0.786em;
+    padding: 0.214em 0.5em;
+  }
+}
+
+/* Very small phones */
+@media (max-width: 380px) {
+
+  .card,
+  .card-elevated,
+  .card-subtle {
+    padding: var(--space-3);
+  }
+}
+
+/* ============================================================
+   Split-Screen Authentication Layout (Reference Layout Structure)
+   ============================================================ */
+
+.auth-split-wrapper {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.auth-left-banner {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  text-align: center;
+}
+
+.auth-logo-wrapper {
+  width: 220px;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--space-5);
+  transition: transform 0.3s ease;
+}
+
+.auth-logo-wrapper:hover {
+  transform: scale(1.03);
+}
+
+.auth-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.auth-brand-title {
+  color: var(--ivgva-navy);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin: 0 0 var(--space-2) 0;
+}
+
+.auth-brand-subtitle {
+  color: var(--ivgva-muted);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  margin: 0;
+  max-width: 360px;
+  line-height: 1.5;
+}
+
+.auth-right-form {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+}
+
+.auth-form-card {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  background: rgba(36, 31, 23, 0.65);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--ivgva-border-strong);
+  border-radius: var(--ivgva-radius-xl, 16px);
+  padding: clamp(28px, 4vw, 40px);
+  box-shadow: var(--ivgva-shadow-card);
+}
+
+
+.auth-form-category {
+  color: var(--ivgva-purple);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: var(--space-2);
+}
+
+.auth-form-title {
+  color: var(--ivgva-navy);
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  margin: 0 0 var(--space-6) 0;
+}
+
+.auth-field-group {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--space-4);
+}
+
+.auth-field-label {
+  color: var(--ivgva-navy);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  margin-bottom: var(--space-2);
+}
+
+@media (max-width: 840px) {
+  .auth-split-wrapper {
+    flex-direction: column;
+    padding: var(--space-4);
+  }
+  .auth-left-banner {
+    padding: var(--space-4);
+  }
+  .auth-logo-wrapper {
+    width: 150px;
+    height: 150px;
+  }
+  .auth-right-form {
+    padding: var(--space-4);
+    width: 100%;
+  }
+}
+
+/* ============================================================
+   Loading Screen — shown while app initializes
+   ============================================================ */
+
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--ivgva-bg-3);
+  z-index: 9999;
+}
+
+.loading-logo {
+  width: 160px;
+  height: 160px;
+  object-fit: contain;
+  margin-bottom: var(--space-6);
+}
+
+.loading-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--ivgva-navy);
+  margin-bottom: var(--space-8);
+}
+
+.loading-spinner {
+  width: 44px;
+  height: 44px;
+  border: 4px solid var(--ivgva-border-strong);
+  border-top-color: var(--ivgva-purple);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

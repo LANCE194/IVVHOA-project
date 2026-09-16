@@ -1,0 +1,43 @@
+SecondBrain/
+
+# Dependencies
+node_modules/
+
+# Build output
+frontend/dist/
+dist/
+release/
+out/
+
+backend/.node-gyp-cache
+
+# Large binaries (exceeds GitHub 100 MB limit)
+*.exe
+
+# Environment & secrets
+backend/.env
+
+# Database (generated runtime data)
+backend/database/*.db
+backend/database/*.db-shm
+backend/database/*.db-wal
+.clinerules/context/*.db
+.clinerules/context/*.db-shm
+.clinerules/context/*.db-wal
+
+# Runtime / generated data
+backend/storage/
+
+# Logs & debug
+*.log
+npm-debug.log*
+*.pid
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor files
+.vscode/
+.idea/
+.devswarm-temp/
