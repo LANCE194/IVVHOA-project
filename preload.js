@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.invoke('write-app-file', { filename, content }),
 
   // Restarts the spawned backend process (used after a database import)
-  restartBackend: () => ipcRenderer.invoke('restart-backend'),
+  restartBackend: () => ipcRenderer...invoke('restart-backend'),
 
   isElectron: true,
 });
