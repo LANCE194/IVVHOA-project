@@ -8,6 +8,7 @@ import { roleCheck } from '../middleware/roleCheck.js';
 import { timeWindow } from '../middleware/timeWindow.js';
 import { penaltyEngine } from '../services/penaltyEngine.js';
 import { checkInStatus } from '../utils/time.js';
+import { verifyCheckIn, FaceError } from '../services/faceService.js';
 
 const router = Router();
 
@@ -31,12 +32,33 @@ router.get('/member/:memberId', roleCheck(['admin', 'secretary', 'treasurer']), 
 
 // QR scan (or manually typed ID code): check in
 router.post('/check-in', roleCheck(['admin', 'secretary']), timeWindow, (req, res) => {
-  const { sessionId, qrValue } = req.body;
+  const { sessionId, qrValue, face } = req.body;
   if (typeof qrValue !== 'string' || !qrValue.trim()) return res.status(400).json({ error: 'qrValue is required.' });
 
   const member = Member.findByQrValue(qrValue.trim());
   if (!member) return res.status(404).json({ error: 'No member matches this QR code.' });
   if (member.status !== 'active') return res.status(400).json({ error: 'Member is not active.' });
+
+  // Already in: nothing to verify again.
+  const existing = Attendance.findOne(sessionId, member.id);
+  if (existing?.check_in_at) {
+    return res.json({ attendance: existing, member: { id: member.id, fullName: member.full_name }, status: existing.status, already: true });
+  }
+
+  // QR first, then the face must be the member's or their proxy's.
+  let verification;
+  try {
+    verification = verifyCheckIn(member, face, { allowOverride: req.user.role === 'admin' });
+  } catch (err) {
+    if (!(err instanceof FaceError)) throw err;
+    if (err.code === 'FACE_MISMATCH') {
+      AuditLog.record({
+        userId: req.user.id, action: 'attendance_face_mismatch', targetType: 'member', targetId: member.id,
+        details: { sessionId, distance: err.extra.distance }
+      });
+    }
+    return res.status(err.status).json({ error: err.message, code: err.code, ...err.extra });
+  }
 
   // On-time vs late from the session's time-in window (PH wall-clock).
   const status = checkInStatus(req.session_record);
@@ -45,20 +67,30 @@ router.post('/check-in', roleCheck(['admin', 'secretary']), timeWindow, (req, re
     sessionId,
     memberId: member.id,
     status,
-    recordedBy: req.user.id
+    recordedBy: req.user.id,
+    verification
   });
 
   AuditLog.record({
     userId: req.user.id,
-    action: 'attendance_check_in',
+    action: verification.verifiedBy === 'override' ? 'attendance_check_in_override' : 'attendance_check_in',
     targetType: 'attendance',
     targetId: record.id,
-    details: { sessionId, memberId: member.id, status }
+    details: {
+      sessionId, memberId: member.id, status, attendee: verification.attendeeType, verifiedBy: verification.verifiedBy,
+      faceDistance: verification.faceDistance, liveness: face?.liveness === true || undefined, reason: verification.overrideReason
+    }
   });
 
   const penalty = penaltyEngine.chargeForAttendance(record);
 
-  res.json({ attendance: record, member: { id: member.id, fullName: member.full_name }, status, penalty });
+  res.json({
+    attendance: record,
+    member: { id: member.id, fullName: member.full_name },
+    attendee: { type: verification.attendeeType, name: verification.attendeeName, verifiedBy: verification.verifiedBy },
+    status,
+    penalty
+  });
 });
 
 // QR scan (or manually typed ID code): check out

@@ -30,6 +30,7 @@ import memberRoutes from './routes/member.js';
 import auditRoutes from './routes/audit.js';
 import settingsRoutes from './routes/settings.js';
 import messengerRoutes from './routes/messenger.js';
+import facesRoutes from './routes/faces.js';
 import contributionsRoutes from './routes/contributions.js';
 import contributionPurposesRoutes from './routes/contribution-purposes.js';
 import treasurerDashboardRoutes from './routes/treasurer-dashboard.js';
@@ -84,6 +85,7 @@ export function createApp() {
   api.use('/audit', auditRoutes);
   api.use('/settings', settingsRoutes);
   api.use('/messenger', messengerRoutes);
+  api.use('/faces', facesRoutes);
   api.use('/contributions', contributionsRoutes);
   api.use('/contribution-purposes', contributionPurposesRoutes);
   api.use('/treasurer-dashboard', treasurerDashboardRoutes);

@@ -6,10 +6,11 @@ This guide is for the **President (Admin)** role.
 
 ## First-time setup
 1. Run `cd backend && npm run migrate` — this creates the database and seeds the default admin.
-2. Open the desktop app and sign in as the president: `admin@ivgva.local` / `ChangeMe123!` (secretary: `secretary@ivgva.local` / `Secretary123!`, treasurer: `treasurer@ivgva.local` / `Treasurer123!`).
+2. Open the desktop app and sign in as the president with the username `president` and the password you were given (the secretary uses `secretary`, the treasurer `treasurer`). These passwords are permanent; change them any time under **Change my password**.
 3. Go to **Members** and add all homeowners. Fill in phone and email so QR delivery works.
 4. For each member, click **Generate QR** or use the **QR Viewer** page. Send the QR by email or in a Messenger chat using **Send via Email** / **Send via Messenger** on each member's edit page (or *Send QR Passes via Messenger* on the Members page for everyone).
-5. Create secretary and member user accounts via the database (or ask your developer — a user management UI is a future feature).
+5. Create member logins under **Settings → Accounts**. Members get a temporary password and must create their own on first sign-in.
+6. Enrol faces for check-in: open each member's profile → **Face ID for check-in** → **Enrol face** (and **Enrol proxy** for the person who attends on their behalf). At the event, scan the QR, then the camera confirms it is the member or their proxy.
 
 ---
 

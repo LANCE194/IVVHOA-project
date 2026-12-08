@@ -99,22 +99,45 @@ into a new database — printed QR passes keep working. To do the same for the w
 The old version's *contributions* feature has no equivalent here; those records stay in the kept file.
 
 ### Default officer accounts
-Every officers' desktop has these accounts (created automatically on a new installation, no setup screen):
+A new officers' desktop starts with three accounts (no setup screen):
 
-| Role | Username | Password |
-|---|---|---|
-| President | `admin@ivgva.local` | `ChangeMe123!` |
-| Secretary | `secretary@ivgva.local` | `Secretary123!` |
-| Treasurer | `treasurer@ivgva.local` | `Treasurer123!` |
+| Role | Username |
+|---|---|
+| President | `president` |
+| Secretary | `secretary` |
+| Treasurer | `treasurer` |
 
-* Signing in with them does not force a password change. A password changed later (Change my password, or
-  Settings → User Accounts) is kept — new installs and upgrades never overwrite it.
+* Their passwords are **permanent** (no forced change) and are given to the officers privately — they are not
+  written anywhere in this repository; the code only keeps bcrypt hashes (`backend/services/defaultAccounts.js`).
+* They are created only on a brand-new (empty) installation. A password changed later (Change my password, or
+  Settings → User Accounts) is kept, and an account deleted later is not recreated.
 * Forgot a password? Close the app and run `npm run reset-default-officers --prefix backend -- "%APPDATA%\ivvhoa-attendtrack-desktop\data\ivgva.db"`
-  to put all three back to the defaults (also unlocks and re-activates them; the change syncs to other PCs).
+  to put all three back to the default passwords (also unlocks and re-activates them; the change syncs to other PCs).
 * A second PC installed before it is connected to Turso uses the cloud's officer accounts once connected
   (no duplicates). The member website never accepts officer logins.
-* These passwords are published here: on a computer others can use, change them. `DEFAULT_OFFICER_ACCOUNTS=false`
-  turns this off and brings back the first-run setup screen.
+* Member logins are different: the president hands out a **temporary** password and the member must create their
+  own on first sign-in.
+* `DEFAULT_OFFICER_PASSWORD_PRESIDENT` / `_SECRETARY` / `_TREASURER` override the passwords (another HOA, tests);
+  `DEFAULT_OFFICER_ACCOUNTS=false` brings back the first-run setup screen instead.
+
+### Face recognition at check-in
+QR scanning stays; face recognition is a second step so nobody can attend with someone else's QR pass.
+
+1. **Enrol** — on a member's profile (**Face ID for check-in**), enrol the member's face and, if someone attends
+   for them, the **proxy's** face (name + face). The camera takes 5 samples automatically. One person can only be
+   enrolled once (the same face can't be registered for two members). Can also be done on the spot at check-in.
+2. **Check in** — scan the QR as before. The camera then confirms the person is the member *or* their proxy
+   (blink check against printed/phone photos). The live list shows **PROXY** + the proxy's name and **FACE ✓**.
+   After 3 failed tries attendance is not recorded; failed matches go to the Audit Log. Only the president can
+   record without a face match, with a reason (logged).
+3. **Settings → Face recognition**: Required (default) / Optional / Off, strictness, blink check.
+
+How it works: `@vladmandic/face-api` runs in the app, offline (SSD-MobileNet detector, 68-point landmarks,
+ResNet-34 face descriptor — 99.38% on the LFW benchmark). Only 128-number face descriptors and a small photo are
+stored (`face_profiles`, president/secretary only, synced like other data); the match is decided by the server
+(euclidean distance: normal 0.50, strict 0.45 — default, very strict 0.40). A face closer to another enrolled
+person than to the scanned member is rejected too. Offline scans keep the captured face and are checked when they
+upload.
 
 ## Database: better-sqlite3 + Turso
 

@@ -4,6 +4,7 @@ import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isAdmin } from '../utils/permissions.js';
 import MemberProfileContent from '../components/MemberProfileContent.jsx';
+import FaceIdSection from '../components/FaceIdSection.jsx';
 import { fetchMemberProfileData } from '../utils/memberProfile.js';
 
 export default function MemberProfile() {
@@ -68,6 +69,7 @@ export default function MemberProfile() {
         penalties={penalties}
         balance={balance}
       />
+      {!isSelf && <FaceIdSection memberId={id} />}
     </div>
   );
 }

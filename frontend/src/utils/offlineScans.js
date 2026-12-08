@@ -23,11 +23,13 @@ function write(items) {
   }
 }
 
-export function queueScan({ sessionId, qrValue, type }) {
+// face: { descriptor, liveness } captured at the venue; the server checks it
+// against the enrolled member/proxy faces when the scan is uploaded.
+export function queueScan({ sessionId, qrValue, type, face }) {
   const items = read();
   const duplicate = items.some((s) => s.sessionId === sessionId && s.qrValue === qrValue && s.type === type);
   if (!duplicate) {
-    items.push({ sessionId, qrValue, type, clientTimestamp: new Date().toISOString() });
+    items.push({ sessionId, qrValue, type, clientTimestamp: new Date().toISOString(), ...(face ? { face } : {}) });
     write(items);
   }
   return items.length;

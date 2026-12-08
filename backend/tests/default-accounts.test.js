@@ -22,52 +22,57 @@ afterAll(() => {
 });
 
 describe('default officer accounts', () => {
-  it('a new installation gets president, secretary and treasurer with the default passwords', () => {
+  it('never stores a plain-text password in the code', () => {
+    for (const d of DEFAULT_OFFICERS) {
+      expect(d.password).toBeUndefined();
+      expect(d.passwordHash).toMatch(/^\$2[aby]\$\d\d\$/);
+    }
+  });
+
+  it('a new installation gets president, secretary and treasurer, with no password change required', () => {
     expect(User.count()).toBe(0);
     const r = ensureDefaultOfficerAccounts();
-    expect(r.created).toEqual(DEFAULT_OFFICERS.map((d) => d.email));
+    expect(r.created).toEqual(['president', 'secretary', 'treasurer']);
     for (const d of DEFAULT_OFFICERS) {
-      const u = User.findByEmail(d.email);
+      const u = User.findByUsername(d.username);
       expect(u.role).toBe(d.role);
       expect(u.must_change_password).toBe(0);
-      expect(bcrypt.compareSync(d.password, u.password_hash)).toBe(true);
+      expect(u.password_hash).toBe(d.passwordHash);
       expect(outboxFor(u.id)).toBe(0); // not uploaded until this device joins an empty cloud
     }
     expect(seededDefaultUserIds()).toHaveLength(3);
   });
 
-  it('is idempotent and never overwrites a password someone changed', () => {
-    const sec = User.findByEmail('secretary@ivgva.local');
+  it('does nothing on an installation that already has accounts (a deleted account stays deleted)', () => {
+    const sec = User.findByUsername('secretary');
     User.updatePassword(sec.id, hashPassword('MyOwnPass99'));
-    const r = ensureDefaultOfficerAccounts();
-    expect(r.created).toEqual([]);
-    expect(bcrypt.compareSync('MyOwnPass99', User.findByEmail('secretary@ivgva.local').password_hash)).toBe(true);
-    expect(User.count()).toBe(3);
-  });
-
-  it('stops forcing a password change on accounts that still use the default', () => {
-    const tre = User.findByEmail('treasurer@ivgva.local');
-    db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?').run(tre.id);
-    const r = ensureDefaultOfficerAccounts();
-    expect(r.unflagged).toEqual(['treasurer@ivgva.local']);
-    expect(User.findByEmail('treasurer@ivgva.local').must_change_password).toBe(0);
+    const tre = User.findByUsername('treasurer');
+    db.prepare('DELETE FROM users WHERE id = ?').run(tre.id);
+    expect(ensureDefaultOfficerAccounts().created).toEqual([]);
+    expect(bcrypt.compareSync('MyOwnPass99', User.findByUsername('secretary').password_hash)).toBe(true);
+    expect(User.findByUsername('treasurer')).toBeUndefined();
   });
 
   it('reset puts every officer back to the defaults (and recreates a missing one)', () => {
-    const sec = User.findByEmail('secretary@ivgva.local');
-    db.prepare("UPDATE users SET failed_login_attempts = 9, locked_until = '2999-01-01', is_active = 0 WHERE id = ?").run(sec.id);
+    const sec = User.findByUsername('secretary');
+    db.prepare("UPDATE users SET failed_login_attempts = 9, locked_until = '2999-01-01', is_active = 0, must_change_password = 1 WHERE id = ?").run(sec.id);
     const report = resetDefaultOfficerAccounts();
-    expect(report.map((r) => r.action)).toEqual(['reset', 'reset', 'reset']);
-    const after = User.findByEmail('secretary@ivgva.local');
-    expect(bcrypt.compareSync('Secretary123!', after.password_hash)).toBe(true);
+    expect(report.map((r) => r.action)).toEqual(['reset', 'reset', 'created']);
+    const after = User.findByUsername('secretary');
+    expect(after.password_hash).toBe(DEFAULT_OFFICERS[1].passwordHash);
     expect(after.is_active).toBe(1);
     expect(after.locked_until).toBeNull();
+    expect(after.must_change_password).toBe(0);
   });
 
   it('a new PC joining the cloud uses the cloud\'s officer accounts, not duplicates', async () => {
+    // Pretend this device is brand new again (seeded locally).
+    db.prepare('DELETE FROM users').run();
+    db.prepare("DELETE FROM _sync_outbox WHERE tbl = 'users'").run();
+    ensureDefaultOfficerAccounts();
     const localIds = seededDefaultUserIds();
-    expect(localIds.length).toBeGreaterThan(0);
-    // The cloud already has the officers (made on the first PC, other ids).
+    expect(localIds).toHaveLength(3);
+
     tursoSync.createClient = createClient;
     db.prepare("INSERT OR REPLACE INTO _sync_meta (key, value) VALUES ('turso_url', ?)").run(remoteUrl);
     db.prepare("DELETE FROM _sync_meta WHERE key = 'bootstrapped_url'").run();
@@ -75,23 +80,18 @@ describe('default officer accounts', () => {
     tursoSync.refreshTables();
     await tursoSync.ensureRemoteSchema();
     const remote = createClient({ url: remoteUrl });
-    const hash = bcrypt.hashSync('ChangeMe123!', 4);
     await remote.batch([
-      { sql: "INSERT INTO users (id, email, password_hash, role, is_active, failed_login_attempts, must_change_password, created_at, updated_at) VALUES ('cloud-pres', 'admin@ivgva.local', ?, 'admin', 1, 0, 0, '2026-01-01', '2026-01-01')", args: [hash] },
+      "INSERT INTO users (id, username, password_hash, role, is_active, failed_login_attempts, must_change_password, created_at, updated_at) VALUES ('cloud-pres', 'president', 'x', 'admin', 1, 0, 0, '2026-01-01', '2026-01-01')",
       "INSERT INTO members (id, full_name, status, created_at, updated_at) VALUES ('cm1', 'Cloud Member', 'active', '2026-01-01', '2026-01-01')",
       "INSERT INTO _changes (tbl, pk, op, origin, changed_at) VALUES ('users', 'cloud-pres', 'upsert', 'pc-1', '2026-01-01'), ('members', 'cm1', 'upsert', 'pc-1', '2026-01-01')"
     ], 'write');
 
     await tursoSync.sync();
 
-    const admins = db.prepare("SELECT id FROM users WHERE email = 'admin@ivgva.local'").all();
-    expect(admins).toEqual([{ id: 'cloud-pres' }]);
+    expect(db.prepare("SELECT id FROM users WHERE username = 'president'").all()).toEqual([{ id: 'cloud-pres' }]);
     for (const id of localIds) expect(User.findById(id)).toBeUndefined();
-    const remoteAdmins = await remote.execute("SELECT id FROM users WHERE email = 'admin@ivgva.local'");
-    expect(remoteAdmins.rows.map((r) => r.id)).toEqual(['cloud-pres']); // nothing duplicated upstream
-    // The officers the cloud lacked are added (and uploaded) afterwards.
-    const r = ensureDefaultOfficerAccounts();
-    expect(r.created.sort()).toEqual(['secretary@ivgva.local', 'treasurer@ivgva.local']);
+    const remoteRows = await remote.execute("SELECT id FROM users WHERE username = 'president'");
+    expect(remoteRows.rows.map((r) => r.id)).toEqual(['cloud-pres']); // nothing duplicated upstream
     remote.close();
   });
 });

@@ -9,7 +9,8 @@ import MessagingCard from '../components/MessagingCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { isAdmin } from '../utils/permissions.js';
 
-const PAGE_KEYS = ['penalty_late_amount', 'penalty_absent_amount', 'penalty_currency', 'session_timeout_minutes', 'ui_font_size'];
+const PAGE_KEYS = ['penalty_late_amount', 'penalty_absent_amount', 'penalty_currency', 'session_timeout_minutes', 'ui_font_size',
+  'face_verification', 'face_strictness', 'face_liveness'];
 
 export default function Settings() {
   const { user } = useAuth();
@@ -147,6 +148,30 @@ export default function Settings() {
             style={{ maxWidth: 120 }}
           />
         </div>
+      </div>
+
+      {/* Face recognition */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h3 style={{ marginTop: 0 }}>Face recognition at check-in</h3>
+        <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: 0 }}>
+          After the QR scan, the camera confirms the person is the member or the member’s enrolled proxy, so nobody can attend with someone else’s QR code.
+          Enrol faces from a member’s profile (Face ID), or on the spot at check-in.
+        </p>
+        {[
+          ['face_verification', 'Face check', 'Required: every member needs an enrolled face. Optional: only enrolled members are checked.', [['required', 'Required'], ['optional', 'Optional'], ['off', 'Off (QR only)']]],
+          ['face_strictness', 'Strictness', 'Stricter rejects look-alikes more often but may ask for a retry in poor light.', [['normal', 'Normal'], ['strict', 'Strict (recommended)'], ['very_strict', 'Very strict']]],
+          ['face_liveness', 'Blink check', 'Asks the person to blink so a printed or phone photo can’t be used.', [['true', 'On'], ['false', 'Off']]]
+        ].map(([key, label, help, options]) => (
+          <div key={key} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, gap: 12, marginTop: 10 }}>
+            <span>
+              <span style={{ fontWeight: 600, display: 'block' }}>{label}</span>
+              <span style={{ fontSize: 12, color: 'var(--ivgva-muted)' }}>{help}</span>
+            </span>
+            <select className="input" aria-label={label} value={values[key] ?? options[0][0]} onChange={(e) => set(key, e.target.value)} style={{ maxWidth: 200 }}>
+              {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </div>
+        ))}
       </div>
 
       {/* Accounts */}

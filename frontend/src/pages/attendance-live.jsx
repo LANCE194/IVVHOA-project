@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { isAdmin } from '../utils/permissions.js';
 import SessionHeader from '../components/SessionHeader.jsx';
 import QRScanner from '../components/QRScanner.jsx';
+import FaceVerifyPanel from '../components/FaceVerifyPanel.jsx';
 import AttendanceRow from '../components/AttendanceRow.jsx';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal.jsx';
 
@@ -168,6 +169,18 @@ export default function AttendanceLive() {
   const [confirmClose, setConfirmClose] = useState(false);
   const [manualValue, setManualValue] = useState('');
   const manualInputRef = useRef(null);
+  // Face check after the QR scan: { qrValue, info, offline }
+  const [faceStep, setFaceStep] = useState(null);
+  // Face settings, remembered on this device so offline scans still ask for the face.
+  const [faceMode, setFaceMode] = useState(() => { try { return localStorage.getItem('ivvhoa_face_mode') || 'required'; } catch { return 'required'; } });
+  const [faceLiveness, setFaceLiveness] = useState(true);
+  useEffect(() => {
+    api.faceSettings().then((s) => {
+      setFaceMode(s.mode);
+      setFaceLiveness(s.liveness);
+      try { localStorage.setItem('ivvhoa_face_mode', s.mode); } catch { /* ignore */ }
+    }).catch(() => {});
+  }, []);
 
   // Tracked in a ref, not state — this is purely for debouncing repeat scan
   // frames and doesn't need to trigger a re-render.
@@ -214,6 +227,20 @@ export default function AttendanceLive() {
   // Shared by both the camera scanner and the manual "paste ID" box below,
   // so scanning and typing behave identically — including the late/present
   // feedback.
+  // result.status is 'present' or 'late', set server-side from the session's
+  // check-in window; result.attendee says whether the member or the proxy came.
+  const showCheckedIn = useCallback((result) => {
+    const who = result.attendee?.type === 'proxy'
+      ? `${result.attendee.name} (proxy for ${result.member.fullName})`
+      : result.member.fullName;
+    const how = result.attendee?.verifiedBy === 'face' ? ' · face matched' : result.attendee?.verifiedBy === 'override' ? ' · recorded without face' : '';
+    setFeedback({
+      kind: result.status === 'late' ? 'late' : 'present',
+      text: result.already ? `${result.member.fullName} — already checked in` : `${who} — checked in${how}`,
+      statusLabel: FEEDBACK_STYLES[result.status === 'late' ? 'late' : 'present'].label
+    });
+  }, []);
+
   const handleScan = useCallback(async (qrValue) => {
     if (qrValue === lastScannedRef.current) return; // debounce repeat frames/submits
     lastScannedRef.current = qrValue;
@@ -225,18 +252,22 @@ export default function AttendanceLive() {
         : await api.checkOut(id, qrValue);
 
       if (mode === 'check-in') {
-        // result.status is 'present' or 'late', set server-side from the
-        // session's check-in window — surfaced immediately here.
-        setFeedback({
-          kind: result.status === 'late' ? 'late' : 'present',
-          text: `${result.member.fullName} — checked in`,
-          statusLabel: FEEDBACK_STYLES[result.status === 'late' ? 'late' : 'present'].label
-        });
+        showCheckedIn(result);
       } else {
         setFeedback({ kind: 'checked-out', text: `${result.member.fullName} — checked out`, statusLabel: null });
       }
       await loadAll();
     } catch (err) {
+      if (mode === 'check-in' && ['FACE_REQUIRED', 'FACE_NOT_ENROLLED'].includes(err.data?.code)) {
+        // QR is valid — now the face must be the member's or their proxy's.
+        setFaceStep({ qrValue, info: err.data });
+        return;
+      }
+      if (err.status === 0 && mode === 'check-in' && faceMode !== 'off') {
+        setConnectionLost(true);
+        setFaceStep({ qrValue, offline: true, info: { member: { fullName: 'Scanned member' }, profiles: [], liveness: faceLiveness } });
+        return;
+      }
       if (err.status === 0) {
         // Server unreachable: keep the scan on this device and sync later.
         queueScan({ sessionId: id, qrValue, type: mode });
@@ -248,7 +279,22 @@ export default function AttendanceLive() {
       }
     }
     setTimeout(() => setFeedback(null), 3500);
-  }, [id, mode, loadAll]);
+  }, [id, mode, loadAll, faceMode, faceLiveness, showCheckedIn]);
+
+  const faceDone = useCallback(async (result) => {
+    setFaceStep(null);
+    showCheckedIn(result);
+    setTimeout(() => setFeedback(null), 4500);
+    await loadAll();
+  }, [loadAll, showCheckedIn]);
+
+  const faceCapturedOffline = useCallback((face) => {
+    queueScan({ sessionId: id, qrValue: faceStep.qrValue, type: 'check-in', face });
+    setOfflineCount(pendingScans(id).length);
+    setFaceStep(null);
+    setFeedback({ kind: 'queued', text: 'No connection — scan and face saved on this device', statusLabel: FEEDBACK_STYLES.queued.label });
+    setTimeout(() => setFeedback(null), 3500);
+  }, [id, faceStep]);
 
   function handleManualSubmit(e) {
     e.preventDefault();
@@ -332,7 +378,19 @@ export default function AttendanceLive() {
             >Check Out</button>
           </div>
 
-          {session.status === 'open' && <QRScanner onScan={handleScan} />}
+          {session.status === 'open' && (faceStep ? (
+            <FaceVerifyPanel
+              key={faceStep.qrValue}
+              sessionId={id}
+              qrValue={faceStep.qrValue}
+              info={faceStep.info}
+              offline={!!faceStep.offline}
+              canOverride={admin}
+              onDone={faceDone}
+              onCapture={faceCapturedOffline}
+              onCancel={() => setFaceStep(null)}
+            />
+          ) : <QRScanner onScan={handleScan} />)}
 
           {feedback && (
             <div

@@ -1,7 +1,7 @@
 import React from 'react';
 import logo from '../assets/village-removebg-preview.png';
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 export default function About() {
   return (

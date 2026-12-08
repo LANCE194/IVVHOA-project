@@ -1,30 +1,37 @@
-import bcrypt from 'bcryptjs';
 import { db } from '../database/db.js';
 import { User } from '../database/models/User.js';
 import { hashPassword } from './authService.js';
 import { setupAllowedHere } from './portal.js';
 
-// The HOA's standard officer accounts. Every officers' installation has them,
-// so a new desktop is ready to use without a setup step, and anyone who
-// forgets a password can be put back to these with
+// The HOA's standard officer accounts. Every new officers' installation starts
+// with them (no setup screen, no temporary password), so the president,
+// secretary and treasurer can sign in right away. Only bcrypt hashes are kept
+// here: the passwords themselves are handed to the officers, never published.
+// Put the accounts back to these with
 //   npm run reset-default-officers --prefix backend
-// Passwords changed later (Settings → User Accounts or "Change my password")
-// are kept: these are only used when an account is created or reset.
-// Set DEFAULT_OFFICER_ACCOUNTS=false to use the first-run setup screen instead.
+// A password changed later (Change my password / Settings → User Accounts) is
+// kept; these are only used when an installation is new or reset.
+// DEFAULT_OFFICER_PASSWORD_PRESIDENT / _SECRETARY / _TREASURER override the
+// passwords (e.g. tests, or another HOA). DEFAULT_OFFICER_ACCOUNTS=false brings
+// back the first-run setup screen instead.
 export const DEFAULT_OFFICERS = [
-  { email: 'admin@ivgva.local', password: 'ChangeMe123!', role: 'admin', fullName: 'President' },
-  { email: 'secretary@ivgva.local', password: 'Secretary123!', role: 'secretary', fullName: 'Secretary' },
-  { email: 'treasurer@ivgva.local', password: 'Treasurer123!', role: 'treasurer', fullName: 'Treasurer' }
+  { username: 'president', role: 'admin', fullName: 'President', envKey: 'DEFAULT_OFFICER_PASSWORD_PRESIDENT',
+    passwordHash: '$2a$12$xdGwDvvCSAxfGt2m43cyQ.zKEuzwiYuz3y18gHwS7k2DtXKXtseua' },
+  { username: 'secretary', role: 'secretary', fullName: 'Secretary', envKey: 'DEFAULT_OFFICER_PASSWORD_SECRETARY',
+    passwordHash: '$2a$12$p7KS9zmWZsqsGtEtjCB1Eu6AeyMFRk7T5ByMsmkuvRvwD/7wx/.TS' },
+  { username: 'treasurer', role: 'treasurer', fullName: 'Treasurer', envKey: 'DEFAULT_OFFICER_PASSWORD_TREASURER',
+    passwordHash: '$2a$12$/sAH7jasVZwGnxz2LtZh3Od2GY.z8U8VDovI6Ez/80aStyUPFKyyW' }
 ];
+
+function defaultHash(d) {
+  const override = process.env[d.envKey];
+  return override ? hashPassword(override) : d.passwordHash;
+}
 
 const SEEDED_KEY = 'seeded_default_users';
 
 export const defaultAccountsEnabled = () => process.env.DEFAULT_OFFICER_ACCOUNTS !== 'false';
 
-export function isDefaultPassword(email, passwordHash) {
-  const def = DEFAULT_OFFICERS.find((d) => d.email === String(email || '').toLowerCase());
-  return !!def && !!passwordHash && bcrypt.compareSync(def.password, passwordHash);
-}
 
 function syncMetaReady() {
   return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_sync_meta'").get();
@@ -70,52 +77,44 @@ export function dropSeededDefaultUsers() {
 // create accounts that the cloud already has.
 // cloudConnected: linked and already downloaded; an empty database then means
 // the cloud is empty too, so the new accounts are uploaded like any change.
+// Only a brand-new (empty) installation gets the accounts: deleting one later
+// is respected.
 export function ensureDefaultOfficerAccounts({ waitingForCloud = false, cloudConnected = false } = {}) {
   if (!defaultAccountsEnabled() || !setupAllowedHere() || waitingForCloud) return { skipped: true };
-  const report = { created: [], unflagged: [] };
-
-  if (User.count() === 0 && !cloudConnected) {
-    // Brand-new installation: create all three locally (uploaded only once
-    // this device connects to an empty cloud database).
-    const ids = withoutSyncCapture(() => DEFAULT_OFFICERS.map((d) => {
-      const user = User.create({ email: d.email, passwordHash: hashPassword(d.password), role: d.role, fullName: d.fullName });
-      report.created.push(d.email);
-      return user.id;
-    }));
+  if (User.count() > 0) return { created: [] };
+  const create = () => DEFAULT_OFFICERS.map((d) => {
+    const taken = User.findByUsername(d.username);
+    if (taken) return taken.id;
+    return User.create({ username: d.username, passwordHash: defaultHash(d), role: d.role, fullName: d.fullName }).id;
+  });
+  if (cloudConnected) {
+    create();
+  } else {
+    // Brand-new, not linked to the cloud yet: kept local until this device
+    // joins an empty cloud database (or replaced by the cloud's accounts).
+    const ids = withoutSyncCapture(create);
     if (syncMetaReady()) {
       db.prepare('INSERT OR REPLACE INTO _sync_meta (key, value) VALUES (?, ?)').run(SEEDED_KEY, JSON.stringify(ids));
     }
-    return report;
   }
-
-  for (const d of DEFAULT_OFFICERS) {
-    const existing = User.findByEmail(d.email);
-    if (!existing) {
-      User.create({ email: d.email, passwordHash: hashPassword(d.password), role: d.role, fullName: d.fullName });
-      report.created.push(d.email);
-    } else if (existing.must_change_password && isDefaultPassword(d.email, existing.password_hash)) {
-      // Older versions forced these default passwords to be changed.
-      User.updatePassword(existing.id, existing.password_hash, { mustChange: false });
-      report.unflagged.push(d.email);
-    }
-  }
-  return report;
+  return { created: DEFAULT_OFFICERS.map((d) => d.username) };
 }
 
-// Puts the three officer accounts back to the default email, password and role
-// (creating any that are missing), unlocks them and clears "must change password".
+// Puts the three officer accounts back to the default username, password and
+// role (creating any that are missing), unlocks and re-activates them, and
+// makes sure no password change is demanded.
 export function resetDefaultOfficerAccounts() {
   const report = [];
   for (const d of DEFAULT_OFFICERS) {
-    const existing = User.findByEmail(d.email);
+    const existing = User.findByUsername(d.username);
     if (existing) {
-      User.updatePassword(existing.id, hashPassword(d.password), { mustChange: false });
+      User.updatePassword(existing.id, defaultHash(d), { mustChange: false });
       User.update(existing.id, { role: d.role, isActive: true });
       User.resetFailedAttempts(existing.id);
-      report.push({ email: d.email, action: 'reset' });
+      report.push({ username: d.username, role: d.role, action: 'reset' });
     } else {
-      User.create({ email: d.email, passwordHash: hashPassword(d.password), role: d.role, fullName: d.fullName });
-      report.push({ email: d.email, action: 'created' });
+      User.create({ username: d.username, passwordHash: defaultHash(d), role: d.role, fullName: d.fullName });
+      report.push({ username: d.username, role: d.role, action: 'created' });
     }
   }
   return report;

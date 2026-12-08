@@ -199,3 +199,22 @@ chat; `GET /api/attendance/member/:memberId` is open to admin, secretary and tre
 penalties. Removed: `/api/notifications/sms`, `/test-sms`, `qr-delivery` channel `sms`. `GET /api/settings`
 returns only display settings (an allow-list) to non-admins. All `/api` responses are `Cache-Control: no-store`
 and rate limited (`API_RATE_LIMIT`, default 900 requests/minute per IP).
+
+## Added in 1.4 (2026-12-09) — Face recognition
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| GET | `/api/faces/settings` | admin, secretary | `{ mode, strictness, threshold, liveness, minSamples, maxSamples, enrolled }` |
+| GET | `/api/faces/member/:memberId` | admin, secretary | `{ member: { id, fullName, proxyName }, profiles: [{ person, name, photo, samples, updatedAt }] }` |
+| PUT | `/api/faces/member/:memberId/:person` | admin, secretary | `person` = `member` \| `proxy`. Body `{ descriptors: number[128][3..10], photo?: dataURL, name? (proxy) }`. 409 `FACE_DUPLICATE` if the face is enrolled for someone else |
+| DELETE | `/api/faces/member/:memberId/:person` | admin, secretary | |
+
+`POST /api/attendance/check-in` accepts `face`:
+* `{ descriptor: number[128], liveness: boolean }` — matched against the member's and proxy's enrolled faces;
+* `{ override: true, reason }` — president only, recorded as `verified_by = 'override'`.
+
+Errors (with `member`, `profiles`, `liveness` in the body): 409 `FACE_NOT_ENROLLED`, 428 `FACE_REQUIRED`,
+403 `FACE_MISMATCH` (audited as `attendance_face_mismatch`). Success adds `attendee: { type: 'member'|'proxy', name, verifiedBy }`.
+Attendance rows gain `attendee_type`, `attendee_name`, `verified_by` (`qr`/`face`/`override`), `face_distance`.
+Offline scans (`POST /api/backup/sync`) may carry the same `face` object. Settings: `face_verification`
+(`required`/`optional`/`off`), `face_strictness` (`normal`/`strict`/`very_strict`), `face_liveness`.

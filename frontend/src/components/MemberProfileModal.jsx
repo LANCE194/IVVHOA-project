@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import MemberProfileContent from './MemberProfileContent.jsx';
+import FaceIdSection from './FaceIdSection.jsx';
 import { fetchMemberProfileData } from '../utils/memberProfile.js';
 
 const PANEL_STYLE = {
@@ -98,13 +99,16 @@ export default function MemberProfileModal({ isOpen, onClose, memberId }) {
         ) : !member ? (
           <p style={{ color: 'var(--ivgva-muted)', fontSize: 14 }}>Loading…</p>
         ) : (
-          <MemberProfileContent
-            member={member}
-            attendance={attendance}
-            penalties={penalties}
-            balance={balance}
-            contributions={contributions}
-          />
+          <>
+            <MemberProfileContent
+              member={member}
+              attendance={attendance}
+              penalties={penalties}
+              balance={balance}
+              contributions={contributions}
+            />
+            <FaceIdSection memberId={memberId} />
+          </>
         )}
       </div>
     </div>

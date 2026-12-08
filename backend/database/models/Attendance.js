@@ -24,21 +24,30 @@ export const Attendance = {
       WHERE a.id = ?
     `).get(id);
   },
-  checkIn({ sessionId, memberId, status = 'present', recordedBy = null }) {
+  // verification: { attendeeType: 'member'|'proxy', attendeeName, verifiedBy: 'qr'|'face'|'override', faceDistance }
+  checkIn({ sessionId, memberId, status = 'present', recordedBy = null, verification = {} }) {
+    const v = {
+      attendeeType: verification.attendeeType === 'proxy' ? 'proxy' : 'member',
+      attendeeName: verification.attendeeName || null,
+      verifiedBy: ['face', 'override'].includes(verification.verifiedBy) ? verification.verifiedBy : 'qr',
+      faceDistance: Number.isFinite(verification.faceDistance) ? verification.faceDistance : null
+    };
     const existing = this.findOne(sessionId, memberId);
     if (existing) {
       if (existing.check_in_at) return existing; // already checked in
       db.prepare(`
-        UPDATE attendance SET check_in_at = ?, status = ?, recorded_by = ?
+        UPDATE attendance SET check_in_at = ?, status = ?, recorded_by = ?,
+          attendee_type = ?, attendee_name = ?, verified_by = ?, face_distance = ?
         WHERE id = ?
-      `).run(nowPH(), status, recordedBy, existing.id);
+      `).run(nowPH(), status, recordedBy, v.attendeeType, v.attendeeName, v.verifiedBy, v.faceDistance, existing.id);
       return this.findOne(sessionId, memberId);
     }
     const id = uuid();
     db.prepare(`
-      INSERT INTO attendance (id, session_id, member_id, check_in_at, status, recorded_by)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(id, sessionId, memberId, nowPH(), status, recordedBy);
+      INSERT INTO attendance (id, session_id, member_id, check_in_at, status, recorded_by,
+        attendee_type, attendee_name, verified_by, face_distance)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, sessionId, memberId, nowPH(), status, recordedBy, v.attendeeType, v.attendeeName, v.verifiedBy, v.faceDistance);
     return this.findOne(sessionId, memberId);
   },
   checkOut({ sessionId, memberId, recordedBy = null }) {

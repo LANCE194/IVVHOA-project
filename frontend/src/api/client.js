@@ -242,7 +242,12 @@ export const api = {
   closeSession: (id) => request(`/sessions/${id}/close`, { method: 'POST' }),
   deleteAllSessions: () => request('/sessions', { method: 'DELETE', body: { confirm: true } }),
   liveAttendance: (sessionId) => request(`/attendance/session/${sessionId}`),
-  checkIn: (sessionId, qrValue) => request('/attendance/check-in', { method: 'POST', body: { sessionId, qrValue } }),
+  // face: { descriptor: number[128], liveness } after a FACE_REQUIRED answer, or { override: true, reason } (president)
+  checkIn: (sessionId, qrValue, face) => request('/attendance/check-in', { method: 'POST', body: { sessionId, qrValue, face } }),
+  faceSettings: () => request('/faces/settings'),
+  memberFaces: (memberId) => request(`/faces/member/${encodeURIComponent(memberId)}`),
+  enrolFace: (memberId, person, body) => request(`/faces/member/${encodeURIComponent(memberId)}/${person}`, { method: 'PUT', body }),
+  removeFace: (memberId, person) => request(`/faces/member/${encodeURIComponent(memberId)}/${person}`, { method: 'DELETE' }),
   checkOut: (sessionId, qrValue) => request('/attendance/check-out', { method: 'POST', body: { sessionId, qrValue } }),
   updateAttendanceRecord: (id, fields) => request(`/attendance/${id}`, { method: 'PUT', body: fields }),
   deleteAttendanceRecord: (id) => request(`/attendance/${id}`, { method: 'DELETE' }),

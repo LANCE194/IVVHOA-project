@@ -1,7 +1,7 @@
 {
   "name": "ivgva-attendtrack-frontend",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@vladmandic/face-api": "^1.7.15",
     "docx": "^9.16.2",
     "exceljs": "^4.4.0",
     "html5-qrcode": "^2.3.8",

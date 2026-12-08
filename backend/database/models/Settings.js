@@ -18,7 +18,13 @@ const DEFAULTS = {
   email_secure: 'false',
   app_public_url: '',
   archive_after_days: '90',
-  ui_font_size: '14'
+  ui_font_size: '14',
+  // Face recognition at check-in: off | optional | required
+  face_verification: 'required',
+  // normal | strict | very_strict (how close a face must be to the enrolled one)
+  face_strictness: 'strict',
+  // Ask for a blink so a printed/phone photo can't be used
+  face_liveness: 'true'
 };
 
 export const Settings = {

@@ -116,6 +116,8 @@ describe('attendance → penalties → payments', () => {
   let absentMemberId;
 
   it('runs a session end to end', async () => {
+    // QR-only flow here; face recognition has its own tests (faces.test.js).
+    await t.call('PUT', '/settings', { token: adminToken, body: { face_verification: 'off' } });
     const members = (await t.call('GET', '/members', { token: adminToken })).data.members;
     const juan = members.find((m) => m.full_name === 'Juan Dela Cruz');
     qrValue = (await t.call('GET', `/qrcodes/member/${juan.id}`, { token: adminToken })).data.qrCode.code_value;

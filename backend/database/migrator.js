@@ -7,12 +7,14 @@ import * as m016 from './migrations/016_consolidate_columns.js';
 import * as m018 from './migrations/018_user_accounts.js';
 import * as m019 from './migrations/019_member_logins.js';
 import * as m020 from './migrations/020_officer_features.js';
+import * as m021 from './migrations/021_face_recognition.js';
 
 const jsMigrations = new Map([
   ['016_consolidate_columns.js', m016],
   ['018_user_accounts.js', m018],
   ['019_member_logins.js', m019],
-  ['020_officer_features.js', m020]
+  ['020_officer_features.js', m020],
+  ['021_face_recognition.js', m021]
 ]);
 
 // Files 001–015 used to be re-executed on every boot (013 even rebuilt the

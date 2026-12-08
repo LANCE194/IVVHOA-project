@@ -53,6 +53,11 @@ async function startServer(name, extraEnv) {
     SYNC_INTERVAL_SECONDS: '5',
     SYNC_STARTUP_WAIT_MS: '8000',
     AUTO_BACKUP_HOURS: '0',
+    // Test passwords for the default officer accounts (the real ones are only
+    // stored as hashes in services/defaultAccounts.js).
+    DEFAULT_OFFICER_PASSWORD_PRESIDENT: 'E2e-President-2026',
+    DEFAULT_OFFICER_PASSWORD_SECRETARY: 'E2e-Secretary-2026',
+    DEFAULT_OFFICER_PASSWORD_TREASURER: 'E2e-Treasurer-2026',
     ...extraEnv
   };
   const child = spawn(process.execPath, ['--no-warnings', 'server.js'], { cwd: backendRoot, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -122,12 +127,12 @@ async function main() {
 
   const setupNeeded = await D('GET', '/setup/status');
   check('new desktop needs no setup: default officer accounts exist', setupNeeded.data.needsSetup === false);
-  const defaults = [['president', 'admin@ivgva.local', 'ChangeMe123!'], ['secretary', 'secretary@ivgva.local', 'Secretary123!'], ['treasurer', 'treasurer@ivgva.local', 'Treasurer123!']];
+  const defaults = [['president', 'president', 'E2e-President-2026'], ['secretary', 'secretary', 'E2e-Secretary-2026'], ['treasurer', 'treasurer', 'E2e-Treasurer-2026']];
   const officers = {};
   for (const [role, login, password] of defaults) {
     const r = await D('POST', '/auth/login', { body: { login, password } });
     officers[role] = { token: r.data.token, user: r.data.user };
-    check(`${role} signs in with the default ${login} / ${password} (no forced change)`, r.status === 200 && r.data.user && !r.data.user.mustChangePassword, r.data.error || '');
+    check(`${role} signs in with the default username "${login}" (permanent password, no forced change)`, r.status === 200 && r.data.user && !r.data.user.mustChangePassword, r.data.error || '');
   }
   const pres = officers.president.token;
 
@@ -151,7 +156,7 @@ async function main() {
   const setupStatus = await W('GET', '/setup/status');
   check('website never offers first-run setup', setupStatus.data.needsSetup === false, JSON.stringify(setupStatus.data));
 
-  const officerOnWeb = await W('POST', '/auth/login', { body: { login: 'admin@ivgva.local', password: 'ChangeMe123!' } });
+  const officerOnWeb = await W('POST', '/auth/login', { body: { login: 'president', password: 'E2e-President-2026' } });
   check('website refuses officer logins (members only)', officerOnWeb.status === 403);
 
   const mariaWeb = await eventually(async () => {
@@ -253,8 +258,17 @@ async function main() {
   const openR = await D('POST', `/sessions/${s.data.session.id}/open`, { token: officers.secretary.token });
   check('secretary opens the event', openR.status === 200, openR.data.error || '');
   const qrValue = (await D('GET', `/qrcodes/member/${m1.data.member.id}`, { token: pres })).data.qrCode.code_value;
-  const scan = await D('POST', '/attendance/check-in', { token: officers.secretary.token, body: { sessionId: s.data.session.id, qrValue } });
-  check('secretary scans Maria\'s QR', scan.status === 200, scan.data.error || scan.data.status);
+  const qrOnly = await D('POST', '/attendance/check-in', { token: officers.secretary.token, body: { sessionId: s.data.session.id, qrValue } });
+  check("QR alone is not enough: Maria's face must be enrolled", qrOnly.status === 409 && qrOnly.data.code === 'FACE_NOT_ENROLLED', qrOnly.data.error);
+  // Synthetic face descriptors (128 numbers) stand in for camera captures.
+  const face = (seed) => Array.from({ length: 128 }, (_, i) => Math.sin(seed * 997 + i * 13.37) * 0.15);
+  const jitter = (d, k) => d.map((x, i) => x + Math.sin(k * 31 + i) * 0.01);
+  const enrol = await D('PUT', `/faces/member/${m1.data.member.id}/member`, { token: officers.secretary.token, body: { descriptors: [1, 2, 3, 4].map((k) => jitter(face(1), k)) } });
+  check("secretary enrols Maria's face", enrol.status === 200, enrol.data.error || '');
+  const imposter = await D('POST', '/attendance/check-in', { token: officers.secretary.token, body: { sessionId: s.data.session.id, qrValue, face: { descriptor: face(2) } } });
+  check("someone else with Maria's QR is rejected", imposter.status === 403 && imposter.data.code === 'FACE_MISMATCH');
+  const scan = await D('POST', '/attendance/check-in', { token: officers.secretary.token, body: { sessionId: s.data.session.id, qrValue, face: { descriptor: jitter(face(1), 9), liveness: true } } });
+  check("secretary scans Maria's QR and her face matches", scan.status === 200 && scan.data.attendee?.verifiedBy === 'face', scan.data.error || scan.data.status);
   const att = await eventually(async () => {
     const r = await W('GET', '/me/attendance', { token: mariaTok });
     return r.data.attendance?.find((a) => a.session_id === s.data.session.id) ? r : null;
@@ -305,20 +319,22 @@ async function main() {
   console.log('\n7. Second officer PC (installed offline, connected to the cloud later)');
   const pc2 = await startServer('desktop-pc2', { APP_MODE: 'desktop', PORTAL: 'officers', NODE_ENV: 'production', TURSO_DATABASE_URL: '', TURSO_AUTH_TOKEN: '', ALLOW_FILE_SYNC_URL: 'true' });
   const P2 = client(pc2);
-  const offline = await P2('POST', '/auth/login', { body: { login: 'admin@ivgva.local', password: 'ChangeMe123!' } });
+  const offline = await P2('POST', '/auth/login', { body: { login: 'president', password: 'E2e-President-2026' } });
   check('offline PC: president signs in with the default account', offline.status === 200);
   const link = await P2('PUT', '/sync/config', { token: offline.data.token, body: { url: hubUrl, authToken: hubToken } });
   check('offline PC connects to the cloud', link.status === 200, link.data.error || '');
   const merged = await eventually(async () => {
-    const r = await P2('POST', '/auth/login', { body: { login: 'admin@ivgva.local', password: 'ChangeMe123!' } });
+    const r = await P2('POST', '/auth/login', { body: { login: 'president', password: 'E2e-President-2026' } });
     return r.status === 200 && r.data.user.id === officers.president.user.id ? r : null;
   }, 40000);
   check('it now uses the same president account as the first PC (no duplicate)', !!merged.value, `${merged.ms} ms`);
   const users2 = merged.value ? await P2('GET', '/users', { token: merged.value.data.token }) : { data: { users: [] } };
-  const dupes = ['admin@ivgva.local', 'secretary@ivgva.local', 'treasurer@ivgva.local'].filter((e) => users2.data.users.filter((u) => u.email === e).length !== 1);
+  const dupes = ['president', 'secretary', 'treasurer'].filter((n) => users2.data.users.filter((u) => u.username === n).length !== 1);
   check('exactly one of each officer account', dupes.length === 0, dupes.join(', '));
   const chats2 = merged.value ? await P2('GET', `/messenger/conversations/${convId}/messages`, { token: merged.value.data.token }) : { status: 0 };
   check('the president\'s chats are there on the second PC', chats2.status === 200 && chats2.data.messages?.length > 0);
+  const faces2 = merged.value ? await P2('GET', `/faces/member/${m1.data.member.id}`, { token: merged.value.data.token }) : { data: {} };
+  check("Maria's enrolled face is on the second PC too", faces2.data.profiles?.length === 1, JSON.stringify(faces2.data).slice(0, 120));
 
   console.log(`\n${results.length - failures}/${results.length} checks passed.`);
 }

@@ -17,6 +17,7 @@ import { penaltyEngine } from '../services/penaltyEngine.js';
 import { backupService } from '../services/backupService.js';
 import { checkInStatus } from '../utils/time.js';
 import { importLegacyDatabase, looksLikeAttendTrack } from '../database/legacyImport.js';
+import { verifyCheckIn, FaceError } from '../services/faceService.js';
 import { tursoSync } from '../database/sync/tursoSync.js';
 
 // Uploaded restore files are temporary: they land in the tmp-uploads folder,
@@ -169,10 +170,21 @@ router.post('/sync', roleCheck(['admin', 'secretary']), offlineQueueBatch(async 
   }
 
   if (member.status !== 'active') throw new Error('Member is not active.');
+  if (Attendance.findOne(sessionId, member.id)?.check_in_at) {
+    return { attendance: Attendance.findOne(sessionId, member.id), member: { id: member.id, fullName: member.full_name }, already: true };
+  }
+  // Offline scans carry the face captured at the time; it is checked now.
+  let verification;
+  try {
+    verification = verifyCheckIn(member, scan.face, { allowOverride: false });
+  } catch (err) {
+    if (err instanceof FaceError) throw new Error(err.message);
+    throw err;
+  }
   const scannedAt = Number.isFinite(Date.parse(clientTimestamp)) ? Date.parse(clientTimestamp) : Date.now();
   const status = checkInStatus(session, Math.min(scannedAt, Date.now()));
-  const record = Attendance.checkIn({ sessionId, memberId: member.id, status, recordedBy: user.id });
-  AuditLog.record({ userId: user.id, action: 'attendance_check_in', targetType: 'attendance', targetId: record.id, details: { sessionId, memberId: member.id, status, offline: true } });
+  const record = Attendance.checkIn({ sessionId, memberId: member.id, status, recordedBy: user.id, verification });
+  AuditLog.record({ userId: user.id, action: 'attendance_check_in', targetType: 'attendance', targetId: record.id, details: { sessionId, memberId: member.id, status, offline: true, attendee: verification.attendeeType, verifiedBy: verification.verifiedBy } });
   const penalty = penaltyEngine.chargeForAttendance(record);
   return { attendance: record, member: { id: member.id, fullName: member.full_name }, status, penalty };
 }));
