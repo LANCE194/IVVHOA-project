@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { queueScan, pendingScans, flushScans } from '../utils/offlineScans.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { isAdmin } from '../utils/permissions.js';
 import SessionHeader from '../components/SessionHeader.jsx';
 import QRScanner from '../components/QRScanner.jsx';
 import AttendanceRow from '../components/AttendanceRow.jsx';
@@ -156,6 +158,8 @@ const FEEDBACK_STYLES = {
 
 export default function AttendanceLive() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const admin = isAdmin(user);
   const [session, setSession] = useState(null);
   const [records, setRecords] = useState([]);
   const [mode, setMode] = useState('check-in'); // 'check-in' | 'check-out'
@@ -369,7 +373,6 @@ export default function AttendanceLive() {
               <col style={{ width: 110 }} />
               <col style={{ width: 110 }} />
               <col style={{ width: 90 }} />
-              <col style={{ width: 130 }} />
             </colgroup>
             <thead>
               <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--ivgva-border)' }}>
@@ -378,7 +381,6 @@ export default function AttendanceLive() {
                 <th style={{ padding: '12px 14px' }}>In</th>
                 <th style={{ padding: '12px 14px' }}>Out</th>
                 <th style={{ padding: '12px 14px' }}>Status</th>
-                <th style={{ padding: '12px 14px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -386,12 +388,10 @@ export default function AttendanceLive() {
                 <AttendanceRow
                   key={r.id}
                   record={r}
-                  onEdit={() => setEditingRecord(r)}
-                  onUndo={() => handleUndo(r)}
                 />
               ))}
               {records.length === 0 && (
-                <tr><td colSpan={6} style={{ padding: 16, color: 'var(--ivgva-muted)' }}>No check-ins yet.</td></tr>
+                <tr><td colSpan={5} style={{ padding: 16, color: 'var(--ivgva-muted)' }}>No check-ins yet.</td></tr>
               )}
             </tbody>
           </table>

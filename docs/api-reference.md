@@ -81,13 +81,13 @@ Role badges: **A** = Admin only · **AS** = Admin + Secretary · **M** = Member 
 | GET | /reports/attendance | A | Attendance report (`?format=csv` to download) |
 | GET | /reports/penalties | A | Penalty report (`?format=csv` to download) |
 
-## Archive
+## Archive (report file vault)
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| GET | /archive | A | List archived sessions |
-| POST | /archive/:sessionId | A | Archive a closed session |
-| POST | /archive/:sessionId/restore | A | Restore to active view |
-| POST | /archive/run-auto | A | Auto-archive old closed sessions |
+| GET | /archive/files | A | List archived report files |
+| POST | /archive/files | A | Import a report file |
+| GET | /archive/files/:id/download | A | Download an archived file |
+| DELETE | /archive/files/:id | A | Delete an archived file |
 
 ## Certificates
 | Method | Path | Role | Description |

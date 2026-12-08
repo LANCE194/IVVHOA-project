@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
+import { isAdmin } from '../utils/permissions.js';
 
 /* ---------- palette ----------
    Hex values mirror the CSS custom properties in theme.css.
@@ -119,11 +121,22 @@ function EmptyState({ icon, title, subtitle, actionTo, actionLabel, color = ACCE
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  const admin = isAdmin(user);
   const [sessions, setSessions] = useState([]);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    api.listSessions().then((d) => setSessions(d.sessions)).catch((e) => setError(e.message));
+    const load = () => {
+      api.listSessions().then((d) => setSessions(d.sessions)).catch((e) => setError(e.message));
+    };
+    load();
+    const interval = setInterval(load, 30_000);
+    window.addEventListener('focus', load);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', load);
+    };
   }, []);
 
   const openSession = sessions.find((s) => s.status === 'open');
@@ -221,6 +234,7 @@ export default function Dashboard() {
           </Link>
         </div>
       ) : (
+        user?.role !== 'treasurer' && (
         <div className="card" style={{
           marginBottom: 24, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           gap: 16, flexWrap: 'wrap', padding: '18px 22px',
@@ -243,6 +257,7 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+        )
       )}
 
       <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start', flexWrap: 'wrap' }}>
@@ -254,8 +269,8 @@ export default function Dashboard() {
                 icon={<Icon.Calendar />}
                 title="Nothing scheduled yet"
                 subtitle="Events you create will show up here as soon as they're on the calendar."
-                actionTo="/sessions/create"
-                actionLabel="+ Schedule an event"
+                actionTo={admin ? '/sessions' : undefined}
+                actionLabel={admin ? '+ Schedule an event' : undefined}
               />
             ) : (
               upcomingSessions.map((s) => (
@@ -267,7 +282,7 @@ export default function Dashboard() {
                   <div>
                     <strong>{s.name}</strong>
                     <p style={{ margin: '2px 0 0', fontSize: 13, color: MUTED }}>
-                      {new Date(s.scheduled_start).toLocaleString()}
+                      {new Date(s.scheduled_start).toLocaleDateString()}
                     </p>
                   </div>
                   <Link to={`/sessions/${s.id}/manage`} style={{ fontSize: 13, color: ACCENT, fontWeight: 600 }}>Manage →</Link>
@@ -295,7 +310,7 @@ export default function Dashboard() {
                   <div>
                     <strong>{s.name}</strong>
                     <p style={{ margin: '2px 0 0', fontSize: 13, color: MUTED }}>
-                      {new Date(s.scheduled_start).toLocaleString()}
+                      {new Date(s.scheduled_start).toLocaleDateString()}
                     </p>
                   </div>
                   <Link to={`/sessions/${s.id}/manage`} style={{ fontSize: 13, color: MUTED }}>View →</Link>
@@ -359,7 +374,7 @@ export default function Dashboard() {
                       <span className={`badge ${badge.className}`}>{badge.label}</span>
                     </div>
                     <p style={{ margin: '4px 0 0', fontSize: 12, color: MUTED }}>
-                      {new Date(s.scheduled_start).toLocaleString()}
+                      {new Date(s.scheduled_start).toLocaleDateString()}
                     </p>
                   </div>
                 );
@@ -369,12 +384,14 @@ export default function Dashboard() {
 
           <h3>Quick Actions</h3>
           <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
-            <Link to="/sessions/create" className="btn-outline" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10, borderColor: `${ACCENT}55` }}>
-              <span style={{ width: 26, height: 26, borderRadius: 8, background: `${ACCENT}26`, color: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <Icon.Plus />
-              </span>
-              New Event
-            </Link>
+            {admin && (
+              <Link to="/sessions/create" className="btn-outline" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10, borderColor: `${ACCENT}55` }}>
+                <span style={{ width: 26, height: 26, borderRadius: 8, background: `${ACCENT}26`, color: ACCENT, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Icon.Plus />
+                </span>
+                New Event
+              </Link>
+            )}
             <Link to="/members" className="btn-outline" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 10, borderColor: `${BLUE}55` }}>
               <span style={{ width: 26, height: 26, borderRadius: 8, background: `${BLUE}26`, color: BLUE, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <Icon.Members />

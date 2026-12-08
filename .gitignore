@@ -43,3 +43,4 @@ Thumbs.db
 
 # Electron portable runtime (large binary)
 runtime/
+.devswarm-temp/

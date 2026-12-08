@@ -19,7 +19,7 @@ router.get('/:id', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) =>
   res.json({ session });
 });
 
-router.put('/:id', roleCheck(['admin']), (req, res) => {
+router.put('/:id', roleCheck(['admin', 'secretary']), (req, res) => {
   const existing = Session.findById(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Session not found.' });
   const {
@@ -45,7 +45,7 @@ router.put('/:id', roleCheck(['admin']), (req, res) => {
   res.json({ session });
 });
 
-router.delete('/:id', roleCheck(['admin']), (req, res) => {
+router.delete('/:id', roleCheck(['admin', 'secretary']), (req, res) => {
   const existing = Session.findById(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Session not found.' });
   Session.deleteById(req.params.id);
@@ -53,7 +53,7 @@ router.delete('/:id', roleCheck(['admin']), (req, res) => {
   res.json({ message: 'Session deleted.' });
 });
 
-router.post('/', roleCheck(['admin']), (req, res) => {
+router.post('/', roleCheck(['admin', 'secretary']), (req, res) => {
   const {
     name, description, scheduledStart, timeInStart, timeInEnd, timeOutStart, timeOutEnd,
     latePenaltyAmount, absentPenaltyAmount, location

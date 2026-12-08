@@ -6,8 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('admin', 'secretary', 'member')),
-  member_id TEXT,             -- set when role = 'member', links to members.id
+  role TEXT NOT NULL CHECK (role IN ('admin', 'secretary')),
+  member_id TEXT,
   is_active INTEGER NOT NULL DEFAULT 1,
   failed_login_attempts INTEGER NOT NULL DEFAULT 0,
   locked_until TEXT,

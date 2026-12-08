@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import logo from '../assets/village-removebg-preview.png';
+import LiveClock from '../components/LiveClock.jsx';
 
 /* Inline SVG Icon Helpers for zero-dependency reliability & crisp visuals */
 const Icons = {
@@ -43,6 +44,11 @@ const Icons = {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 2v20" />
       <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+    </svg>
+  ),
+  Contributions: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
     </svg>
   ),
   Calendar: () => (
@@ -139,7 +145,7 @@ const NAV_SECTIONS = [
     roles: ['admin', 'secretary', 'treasurer'],
     items: [
       { to: '/dashboard', label: 'Dashboard', icon: Icons.Dashboard },
-      { to: '/live', label: 'Live Attendance', icon: Icons.LiveScan, badge: 'Live', roles: ['admin', 'secretary'] },
+      { to: '/live', label: 'Live Attendance', icon: Icons.LiveScan, badge: 'Live', roles: ['admin', 'secretary'], matchPattern: /^\/live$|^\/sessions\/[^/]+\/live$/ },
       { to: '/sessions', label: 'Event Management', icon: Icons.Sessions, roles: ['admin', 'secretary'] }
     ]
   },
@@ -148,25 +154,26 @@ const NAV_SECTIONS = [
     roles: ['admin', 'secretary', 'treasurer'],
     items: [
       { to: '/members', label: 'Members', icon: Icons.Members },
-      { to: '/penalties', label: 'Penalties & Fees', icon: Icons.Penalties, roles: ['admin', 'treasurer'] },
+      { to: '/penalties', label: 'Penalties & Fees', icon: Icons.Penalties, roles: ['admin', 'treasurer', 'secretary'] },
+      { to: '/contributions', label: 'Contributions', icon: Icons.Contributions, roles: ['admin', 'treasurer', 'secretary'] },
       { to: '/calendar', label: 'Calendar', icon: Icons.Calendar, roles: ['admin', 'secretary'] }
     ]
   },
   {
     title: 'Analytics & Reports',
-    roles: ['admin', 'treasurer'],
+    roles: ['admin', 'treasurer', 'secretary'],
     items: [
-      { to: '/analytics', label: 'Analytics', icon: Icons.Analytics, roles: ['admin', 'treasurer'] },
-      { to: '/reports', label: 'Reports', icon: Icons.Reports, roles: ['admin', 'treasurer'] },
-      { to: '/audit-log', label: 'Audit Log', icon: Icons.AuditLog, adminOnly: true },
-      { to: '/archive', label: 'Archive', icon: Icons.Archive, adminOnly: true }
+      { to: '/analytics', label: 'Analytics', icon: Icons.Analytics, roles: ['admin', 'treasurer', 'secretary'] },
+      { to: '/reports', label: 'Reports', icon: Icons.Reports, roles: ['admin', 'treasurer', 'secretary'] },
+      { to: '/audit-log', label: 'Audit Log', icon: Icons.AuditLog, adminOnly: true, roles: ['admin', 'secretary'] },
+      { to: '/archive', label: 'Archive', icon: Icons.Archive, adminOnly: true, roles: ['admin', 'secretary', 'treasurer'] }
     ]
   },
   {
     title: 'System',
     roles: ['admin', 'secretary', 'treasurer'],
     items: [
-      { to: '/settings', label: 'Settings', icon: Icons.Settings, adminOnly: true },
+      { to: '/settings', label: 'Settings', icon: Icons.Settings, roles: ['admin', 'secretary', 'treasurer'] },
       { to: '/users', label: 'User Accounts', icon: Icons.Users, adminOnly: true },
       { to: '/about', label: 'About IVVHOA', icon: Icons.About }
     ]
@@ -177,10 +184,11 @@ const NAV_SECTIONS = [
 function getBreadcrumbTitle(pathname) {
   if (pathname === '/dashboard') return 'Executive Dashboard';
   if (pathname.startsWith('/members')) return 'Member Directory & Profiles';
-  if (pathname === '/live') return 'Live Attendance';
+  if (/^\/live$|^\/sessions\/[^/]+\/live$/.test(pathname)) return 'Live Attendance';
   if (pathname.startsWith('/qr-viewer')) return 'Live QR Attendance Scanner';
   if (pathname.startsWith('/sessions')) return 'Event Management';
   if (pathname.startsWith('/penalties')) return 'Penalty Engine & Fee Collections';
+  if (pathname.startsWith('/contributions')) return 'Contribution Fund';
   if (pathname.startsWith('/calendar')) return 'Event Calendar';
   if (pathname.startsWith('/analytics')) return 'Analytics & Trends';
   if (pathname.startsWith('/reports')) return 'System Reports & Exports';
@@ -391,7 +399,9 @@ export default function AdminLayout() {
                 )}
                 {visibleItems.map(item => {
                   const Icon = item.icon;
-                  const isActive = location.pathname === item.to || (item.to !== '/dashboard' && location.pathname.startsWith(item.to));
+                  const isActive = item.matchPattern
+                    ? item.matchPattern.test(location.pathname)
+                    : (location.pathname === item.to || (item.to !== '/dashboard' && location.pathname.startsWith(item.to)));
 
                   return (
                     <NavLink
@@ -498,6 +508,10 @@ export default function AdminLayout() {
               <Icons.LiveScan />
               <span>Live Attendance</span>
             </Link>
+
+            <div style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
+
+            <LiveClock />
 
             <div style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
 

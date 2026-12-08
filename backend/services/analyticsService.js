@@ -60,6 +60,52 @@ export const analyticsService = {
     return { year, months };
   },
 
+  monthlyContributions(year, month) {
+    const monthStr = String(month).padStart(2, '0');
+    const start = `${year}-${monthStr}-01`;
+    const end = `${year}-${monthStr}-31`;
+
+    const row = db.prepare(`
+      SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count,
+             COUNT(DISTINCT member_id) AS uniqueMembers
+      FROM contributions WHERE voided = 0 AND created_at BETWEEN ? AND ?
+    `).get(start, end);
+
+    const avgAmount = row.count > 0 ? Math.round(row.total / row.count) : 0;
+
+    const byPurpose = db.prepare(`
+      SELECT COALESCE(purpose, 'Uncategorized') AS purpose, SUM(amount) AS total, COUNT(*) AS count
+      FROM contributions WHERE voided = 0 AND created_at BETWEEN ? AND ?
+      GROUP BY purpose ORDER BY total DESC
+    `).all(start, end);
+
+    const byMethod = db.prepare(`
+      SELECT method, SUM(amount) AS total, COUNT(*) AS count
+      FROM contributions WHERE voided = 0 AND created_at BETWEEN ? AND ?
+      GROUP BY method ORDER BY total DESC
+    `).all(start, end);
+
+    return { year, month, total: row.total, count: row.count, uniqueMembers: row.uniqueMembers, avgAmount, byPurpose, byMethod };
+  },
+
+  yearlyContributions(year) {
+    const months = [];
+    for (let m = 1; m <= 12; m++) {
+      const monthStr = String(m).padStart(2, '0');
+      const start = `${year}-${monthStr}-01`;
+      const end = `${year}-${monthStr}-31`;
+
+      const row = db.prepare(`
+        SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count,
+               COUNT(DISTINCT member_id) AS uniqueMembers
+        FROM contributions WHERE voided = 0 AND created_at BETWEEN ? AND ?
+      `).get(start, end);
+
+      months.push({ month: m, total: row.total, count: row.count, uniqueMembers: row.uniqueMembers });
+    }
+    return { year, months };
+  },
+
   memberAttendanceRate(memberId) {
     const row = db.prepare(`
       SELECT

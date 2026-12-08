@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useDraft } from '../hooks/useDraft.js';
@@ -37,28 +36,58 @@ const EMPTY_FORM = {
   absentPenalty: ''
 };
 
-export default function NewSessionModal({ isOpen, onClose }) {
-  const navigate = useNavigate();
+export default function NewSessionModal({ isOpen, onClose, onCreated }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const canCreate = user?.role === 'admin' || user?.role === 'secretary';
 
   const [form, setForm] = useState(EMPTY_FORM);
 
   const [error, setError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   // Unfinished event forms survive closing the dialog or the app.
-  const draft = useDraft('new-session', form, setForm, { enabled: isOpen && isAdmin });
+  const draft = useDraft('new-session', form, setForm, { enabled: isOpen && canCreate });
+  const [fieldErrors, setFieldErrors] = useState({});
 
   if (!isOpen) return null;
 
   function updateForm(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  }
+
+  function validateTimes() {
+    const errors = {};
+    if (form.timeInStart && form.timeInEnd && form.timeInStart >= form.timeInEnd) {
+      errors.timeInEnd = 'End time must be after start time.';
+    }
+    if (form.timeOutStart && form.timeOutEnd && form.timeOutStart >= form.timeOutEnd) {
+      errors.timeOutEnd = 'End time must be after start time.';
+    }
+    if (form.timeInEnd && form.timeOutStart && form.timeInEnd > form.timeOutStart) {
+      errors.timeOutStart = 'Time Out must start after Time In ends.';
+    }
+    return errors;
   }
 
   async function handleSubmit(e) {
     e?.preventDefault();
     setError(null);
+    setFieldErrors({});
     setIsSaving(true);
+
+    const timeErrors = validateTimes();
+    if (Object.keys(timeErrors).length > 0) {
+      setFieldErrors(timeErrors);
+      setIsSaving(false);
+      return;
+    }
+
     try {
       const payload = {
         name: form.sessionName,
@@ -75,8 +104,8 @@ export default function NewSessionModal({ isOpen, onClose }) {
       const { session } = await api.createSession(payload);
       await draft.clear();
       setForm(EMPTY_FORM);
+      if (onCreated) onCreated(session);
       onClose();
-      navigate(`/sessions/${session.id}/manage`);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -195,7 +224,7 @@ export default function NewSessionModal({ isOpen, onClose }) {
               <label style={LABEL_STYLE}>Scheduled to start</label>
               <input
                 className="input"
-                type="datetime-local"
+                type="date"
                 style={{ marginTop: 8, width: '100%' }}
                 value={form.scheduledStart}
                 onChange={(e) => updateForm('scheduledStart', e.target.value)}
@@ -217,12 +246,20 @@ export default function NewSessionModal({ isOpen, onClose }) {
                 <input
                   className="input"
                   type="time"
-                  style={{ flex: 1 }}
+                  style={{
+                    flex: 1,
+                    borderColor: fieldErrors.timeInEnd ? 'var(--ivgva-red)' : undefined
+                  }}
                   value={form.timeInEnd}
                   onChange={(e) => updateForm('timeInEnd', e.target.value)}
                   required
                 />
               </div>
+              {fieldErrors.timeInEnd && (
+                <p style={{ color: 'var(--ivgva-red)', fontSize: 12, margin: '4px 0 0' }}>
+                  {fieldErrors.timeInEnd}
+                </p>
+              )}
             </div>
 
             <div>
@@ -231,7 +268,10 @@ export default function NewSessionModal({ isOpen, onClose }) {
                 <input
                   className="input"
                   type="time"
-                  style={{ flex: 1 }}
+                  style={{
+                    flex: 1,
+                    borderColor: fieldErrors.timeOutStart ? 'var(--ivgva-red)' : undefined
+                  }}
                   value={form.timeOutStart}
                   onChange={(e) => updateForm('timeOutStart', e.target.value)}
                   required
@@ -239,12 +279,25 @@ export default function NewSessionModal({ isOpen, onClose }) {
                 <input
                   className="input"
                   type="time"
-                  style={{ flex: 1 }}
+                  style={{
+                    flex: 1,
+                    borderColor: fieldErrors.timeOutEnd ? 'var(--ivgva-red)' : undefined
+                  }}
                   value={form.timeOutEnd}
                   onChange={(e) => updateForm('timeOutEnd', e.target.value)}
                   required
                 />
               </div>
+              {fieldErrors.timeOutStart && (
+                <p style={{ color: 'var(--ivgva-red)', fontSize: 12, margin: '4px 0 0' }}>
+                  {fieldErrors.timeOutStart}
+                </p>
+              )}
+              {fieldErrors.timeOutEnd && (
+                <p style={{ color: 'var(--ivgva-red)', fontSize: 12, margin: '4px 0 0' }}>
+                  {fieldErrors.timeOutEnd}
+                </p>
+              )}
             </div>
           </section>
 

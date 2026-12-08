@@ -8,6 +8,7 @@ import ProtectedRoute from './router/ProtectedRoute.jsx';
 import AdminLayout from './layout/AdminLayout.jsx';
 import MemberLayout from './layout/MemberLayout.jsx';
 import Login from './pages/login.jsx';
+import logo from './assets/village-removebg-preview.png';
 
 // The desktop app and the website are both served over http(s) by the
 // backend, so normal URLs work everywhere.
@@ -20,6 +21,7 @@ const ForgotPassword = lazy(() => import('./pages/forgot-password.jsx'));
 const ResetPassword = lazy(() => import('./pages/reset-password.jsx'));
 
 const Dashboard = lazy(() => import('./pages/dashboard.jsx'));
+const TreasurerDashboard = lazy(() => import('./pages/TreasurerDashboard.jsx'));
 const SessionCreate = lazy(() => import('./pages/session-create.jsx'));
 const SessionManageList = lazy(() => import('./pages/session-manage-list.jsx'));
 const SessionManage = lazy(() => import('./pages/session-manage.jsx'));
@@ -30,6 +32,7 @@ const MemberManage = lazy(() => import('./pages/member-manage.jsx'));
 const MemberProfile = lazy(() => import('./pages/member-profile.jsx'));
 const QrViewer = lazy(() => import('./pages/qr-viewer.jsx'));
 const Penalties = lazy(() => import('./pages/penalties.jsx'));
+const Contributions = lazy(() => import('./pages/contributions.jsx'));
 const Reports = lazy(() => import('./pages/reports.jsx'));
 const Analytics = lazy(() => import('./pages/analytics.jsx'));
 const Calendar = lazy(() => import('./pages/calendar.jsx'));
@@ -45,7 +48,20 @@ const MyQr = lazy(() => import('./pages/member-portal/my-qr.jsx'));
 const MyCalendar = lazy(() => import('./pages/member-portal/my-calendar.jsx'));
 const MyPayments = lazy(() => import('./pages/member-portal/my-payments.jsx'));
 
-const Loading = () => <div style={{ padding: 24 }}>Loading…</div>;
+// Full-screen branded loading indicator shown while auth initializes.
+const Loading = () => (
+  <div className="loading-overlay">
+    <img src={logo} alt="IVVHOA" className="loading-logo" />
+    <div className="loading-title">IVVHOA AttendTrack</div>
+    <div className="loading-spinner" />
+  </div>
+);
+
+// Treasurers get a dashboard focused on collections.
+function DashboardRoute() {
+  const { user } = useAuth();
+  return user?.role === 'treasurer' ? <TreasurerDashboard /> : <Dashboard />;
+}
 
 // Already signed in? Skip the login form.
 function LoginRoute() {
@@ -95,10 +111,10 @@ export default function App() {
 
             {/* Officers: admin (president), secretary, treasurer */}
             <Route element={<ProtectedRoute roles={['admin', 'secretary', 'treasurer']}><AdminLayout /></ProtectedRoute>}>
-              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/dashboard" element={<DashboardRoute />} />
               <Route path="/sessions" element={<SessionManageList />} />
               <Route path="/live" element={officer(['admin', 'secretary'], <AttendanceLiveLauncher />)} />
-              <Route path="/sessions/create" element={officer(['admin'], <SessionCreate />)} />
+              <Route path="/sessions/create" element={officer(['admin', 'secretary'], <SessionCreate />)} />
               <Route path="/sessions/:id/manage" element={officer(['admin', 'secretary'], <SessionManage />)} />
               <Route path="/sessions/:id/live" element={officer(['admin', 'secretary'], <AttendanceLive />)} />
               <Route path="/members" element={<MembersList />} />
@@ -106,13 +122,15 @@ export default function App() {
               <Route path="/members/:id/edit" element={officer(['admin'], <MemberManage />)} />
               <Route path="/members/:id/profile" element={<MemberProfile />} />
               <Route path="/qr-viewer" element={officer(['admin', 'secretary'], <QrViewer />)} />
-              <Route path="/penalties" element={officer(['admin', 'treasurer'], <Penalties />)} />
-              <Route path="/reports" element={officer(['admin', 'treasurer'], <Reports />)} />
-              <Route path="/analytics" element={officer(['admin', 'treasurer'], <Analytics />)} />
+              <Route path="/penalties" element={officer(['admin', 'treasurer', 'secretary'], <Penalties />)} />
+              <Route path="/contributions" element={officer(['admin', 'treasurer', 'secretary'], <Contributions />)} />
+              <Route path="/reports" element={officer(['admin', 'treasurer', 'secretary'], <Reports />)} />
+              <Route path="/analytics" element={officer(['admin', 'treasurer', 'secretary'], <Analytics />)} />
               <Route path="/calendar" element={officer(['admin', 'secretary'], <Calendar />)} />
-              <Route path="/audit-log" element={officer(['admin'], <AuditLog />)} />
-              <Route path="/archive" element={officer(['admin'], <Archive />)} />
-              <Route path="/settings" element={officer(['admin'], <Settings />)} />
+              <Route path="/audit-log" element={officer(['admin', 'secretary'], <AuditLog />)} />
+              <Route path="/archive" element={officer(['admin', 'secretary', 'treasurer'], <Archive />)} />
+              {/* Everyone can change the font size; the other cards are admin-only. */}
+              <Route path="/settings" element={<Settings />} />
               <Route path="/users" element={officer(['admin'], <Users />)} />
               <Route path="/about" element={<About />} />
             </Route>

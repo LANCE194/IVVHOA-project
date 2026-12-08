@@ -78,18 +78,15 @@ export const Session = {
     return this.findById(id);
   },
   // Destructive: removes one session and everything that hangs off it
-  // (attendance, guests, penalties and their payments, archive entries),
-  // atomically.
+  // (attendance, penalties and their payments), atomically.
   deleteById(id) {
     const existing = this.findById(id);
     if (!existing) return null;
     db.transaction(() => {
       const penaltyFilter = 'session_id = ? OR attendance_id IN (SELECT id FROM attendance WHERE session_id = ?)';
-      db.prepare(`DELETE FROM payments WHERE penalty_id IN (SELECT id FROM penalties WHERE ${penaltyFilter})`).run(id, id);
+      db.prepare(`DELETE FROM penalty_payments WHERE penalty_id IN (SELECT id FROM penalties WHERE ${penaltyFilter})`).run(id, id);
       db.prepare(`DELETE FROM penalties WHERE ${penaltyFilter}`).run(id, id);
       db.prepare('DELETE FROM attendance WHERE session_id = ?').run(id);
-      db.prepare('DELETE FROM guests WHERE session_id = ?').run(id);
-      db.prepare('DELETE FROM archives WHERE session_id = ?').run(id);
       db.prepare('DELETE FROM sessions WHERE id = ?').run(id);
     })();
     return existing;
@@ -107,11 +104,9 @@ export const Session = {
   deleteAll() {
     return db.transaction(() => {
       const sessionPenalties = 'session_id IS NOT NULL OR attendance_id IS NOT NULL';
-      db.prepare(`DELETE FROM payments WHERE penalty_id IN (SELECT id FROM penalties WHERE ${sessionPenalties})`).run();
+      db.prepare(`DELETE FROM penalty_payments WHERE penalty_id IN (SELECT id FROM penalties WHERE ${sessionPenalties})`).run();
       db.prepare(`DELETE FROM penalties WHERE ${sessionPenalties}`).run();
       db.prepare('DELETE FROM attendance').run();
-      db.prepare('DELETE FROM guests').run();
-      db.prepare('DELETE FROM archives').run();
       const result = db.prepare('DELETE FROM sessions').run();
       return { deleted: result.changes };
     })();
