@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, getToken } from '../api/client.js';
-import { useAuth } from '../context/AuthContext.jsx';
-import { isAdmin } from '../utils/permissions.js';
+import { api, getToken, BASE_URL } from '../api/client.js';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import logo from '../assets/village-removebg-preview.png';
@@ -198,7 +196,7 @@ function drawReportHeader(doc, { title, margin, pageWidth, logoDataUrl }) {
 // says "Page X of Y" (correct for a single-section PDF) or just "Page X"
 // (used in the combined PDF, where the final total page count isn't known
 // until every section has been added).
-function renderReportTable(doc, { title, table, logoDataUrl, showPageOfTotal, didParseCell }) {
+function renderReportTable(doc, { title, table, logoDataUrl, showPageOfTotal }) {
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 40;
@@ -242,7 +240,6 @@ function renderReportTable(doc, { title, table, logoDataUrl, showPageOfTotal, di
       fillColor: [247, 245, 240],
     },
     showHead: 'everyPage',
-    ...(didParseCell ? { didParseCell } : {}),
     didDrawPage: () => {
       const current = doc.internal.getCurrentPageInfo().pageNumber;
       doc.setFontSize(8);
@@ -269,7 +266,6 @@ async function downloadReportAsPdf(url, { title, filename }) {
 
   renderReportTable(doc, { title, table, logoDataUrl, showPageOfTotal: true });
   doc.save(filename);
-  return doc.output('blob');
 }
 
 /* ---------- combined report PDF ----------
@@ -307,7 +303,6 @@ async function downloadCombinedReportAsPdf({ attendanceUrl, penaltiesUrl, filena
   }
 
   doc.save(filename);
-  return doc.output('blob');
 }
 
 // ==== IVGVA AttendTrack — Added: Excel (.xlsx) & Word (.docx) report export ====
@@ -466,9 +461,10 @@ async function downloadReportAsXlsx(url, { title, filename }) {
   const { startRow, startCol } = await addLetterheadToWorksheet(wb, ws, title);
   writeReportTable(ws, table, startRow, startCol);
 
-  const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  downloadBlob(blob, filename);
-  return blob;
+  downloadBlob(
+    new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    filename,
+  );
 }
 
 /* ---------- combined report Excel (.xlsx) ----------
@@ -495,9 +491,10 @@ async function downloadCombinedReportAsXlsx({ attendanceUrl, penaltiesUrl, filen
     writeReportTable(ws, penTable, startRow, startCol);
   }
 
-  const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  downloadBlob(blob, filename);
-  return blob;
+  downloadBlob(
+    new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    filename,
+  );
 }
 
 /* ---------- Word (.docx) table section ----------
@@ -516,42 +513,6 @@ function buildReportDocxSection(title, table) {
   const bodyRows = table.body.map((row) => new TableRow({
     children: row.map((v) => new TableCell({ children: [new Paragraph(String(v ?? ''))] })),
   }));
-
-  return [
-    new Paragraph({ text: title, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 80 } }),
-    new Paragraph({ text: `Generated ${new Date().toLocaleString()}`, spacing: { after: 160 } }),
-    new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [headerRow, ...bodyRows] }),
-  ];
-}
-
-function buildContributionsReportDocxSection(title, table, cellColors) {
-  const headerRow = new TableRow({
-    tableHeader: true,
-    children: table.header_.map((h) => new TableCell({
-      shading: { fill: '241F17' },
-      children: [new Paragraph({ children: [new TextRun({ text: h, bold: true, color: 'FFFFFF' })] })],
-    })),
-  });
-  const bodyRows = table.body.map((row, ri) => {
-    const isTotalsRow = row[1] === 'TOTALS';
-    return new TableRow({
-      children: row.map((v, ci) => {
-        const key = `${ri}-${ci}`;
-        const color = cellColors.get(key);
-        const shading = color ? { fill: color.hex } : isTotalsRow ? { fill: 'F7F5F0' } : undefined;
-        return new TableCell({
-          ...(shading ? { shading } : {}),
-          children: [new Paragraph({
-            children: [new TextRun({
-              text: String(v ?? ''),
-              bold: isTotalsRow || !!color,
-              color: color ? 'FFFFFF' : undefined,
-            })],
-          })],
-        });
-      }),
-    });
-  });
 
   return [
     new Paragraph({ text: title, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 80 } }),
@@ -656,9 +617,7 @@ async function downloadReportAsDocx(url, { title, filename }) {
       ],
     }],
   });
-  const blob = await Packer.toBlob(doc);
-  downloadBlob(blob, filename);
-  return blob;
+  downloadBlob(await Packer.toBlob(doc), filename);
 }
 
 /* ---------- combined report Word (.docx) ---------- */
@@ -677,9 +636,7 @@ async function downloadCombinedReportAsDocx({ attendanceUrl, penaltiesUrl, filen
   if (penTable) children.push(...buildReportDocxSection('Penalties Report', penTable));
 
   const doc = new Document({ sections: [{ properties: DOCX_PAGE_PROPERTIES, children }] });
-  const blob = await Packer.toBlob(doc);
-  downloadBlob(blob, filename);
-  return blob;
+  downloadBlob(await Packer.toBlob(doc), filename);
 }
 // ==== END added Excel & Word export helpers ====
 
@@ -748,28 +705,6 @@ function buildFilterParams({ sessionId, memberId, from, to }) {
   return params;
 }
 
-function describeRange(from, to) {
-  if (from && to) return `${from} to ${to}`;
-  if (from) return `from ${from}`;
-  if (to) return `to ${to}`;
-  return 'All dates';
-}
-
-function buildArchiveLabel(reportType, { sessionName, purpose, from, to } = {}) {
-  const scope = sessionName || (purpose ? `Purpose: ${purpose}` : 'All events');
-  const when = new Date().toLocaleString();
-  return `${reportType} | ${scope} | ${describeRange(from, to)} | auto ${when}`;
-}
-
-async function autoSaveReportToArchive(blob, filename, label) {
-  if (!blob) return;
-  try {
-    await api.archiveReportBlob(blob, filename, label);
-  } catch (e) {
-    console.warn('Auto-archive failed:', e.message);
-  }
-}
-
 /* ---------- Attendance report card ---------- */
 function AttendanceReportCard({ sessions }) {
   const [sessionId, setSessionId] = useState('');
@@ -785,23 +720,20 @@ function AttendanceReportCard({ sessions }) {
   const [docxState, setDocxState] = useState('idle');
   const [docxError, setDocxError] = useState('');
   // ==== END added state ====
+  const [archiveState, setArchiveState] = useState('idle'); // idle | loading | done | error
+  const [archiveError, setArchiveError] = useState('');
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
 
   const sessionName = sessions.find((s) => s.id === sessionId)?.name;
   const filterParams = buildFilterParams({ sessionId, from, to });
   const url = api.reportAttendanceUrl(filterParams);
-  const archiveCtx = { sessionName: sessionName || (sessionId ? sessionId : null), from, to };
 
   async function handleCsvClick() {
     setCsvState('loading');
     setCsvError('');
     try {
-      const blob = await api.downloadAttendanceCsv(filterParams);
+      await api.downloadAttendanceCsv(filterParams);
       setCsvState('idle');
-      await autoSaveReportToArchive(
-        blob,
-        filterParams.sessionId ? `attendance-report-${filterParams.sessionId}.csv` : 'attendance-report.csv',
-        buildArchiveLabel('Attendance', archiveCtx),
-      );
     } catch (e) {
       setCsvState('error');
       setCsvError(e.message || 'Could not download CSV.');
@@ -812,13 +744,11 @@ function AttendanceReportCard({ sessions }) {
     setPdfState('loading');
     setPdfError('');
     try {
-      const filename = sessionId ? `attendance-report-${sessionId}.pdf` : 'attendance-report.pdf';
-      const blob = await downloadReportAsPdf(url, {
+      await downloadReportAsPdf(url, {
         title: sessionId ? `Attendance Report — ${sessionName || sessionId}` : 'Attendance Report',
-        filename,
+        filename: sessionId ? `attendance-report-${sessionId}.pdf` : 'attendance-report.pdf',
       });
       setPdfState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Attendance', archiveCtx));
     } catch (e) {
       setPdfState('error');
       setPdfError(e.message || 'Could not generate PDF.');
@@ -830,13 +760,11 @@ function AttendanceReportCard({ sessions }) {
     setXlsxState('loading');
     setXlsxError('');
     try {
-      const filename = sessionId ? `attendance-report-${sessionId}.xlsx` : 'attendance-report.xlsx';
-      const blob = await downloadReportAsXlsx(url, {
+      await downloadReportAsXlsx(url, {
         title: sessionId ? `Attendance — ${sessionName || sessionId}` : 'Attendance Report',
-        filename,
+        filename: sessionId ? `attendance-report-${sessionId}.xlsx` : 'attendance-report.xlsx',
       });
       setXlsxState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Attendance', archiveCtx));
     } catch (e) {
       setXlsxState('error');
       setXlsxError(e.message || 'Could not generate Excel file.');
@@ -847,13 +775,11 @@ function AttendanceReportCard({ sessions }) {
     setDocxState('loading');
     setDocxError('');
     try {
-      const filename = sessionId ? `attendance-report-${sessionId}.docx` : 'attendance-report.docx';
-      const blob = await downloadReportAsDocx(url, {
+      await downloadReportAsDocx(url, {
         title: sessionId ? `Attendance Report — ${sessionName || sessionId}` : 'Attendance Report',
-        filename,
+        filename: sessionId ? `attendance-report-${sessionId}.docx` : 'attendance-report.docx',
       });
       setDocxState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Attendance', archiveCtx));
     } catch (e) {
       setDocxState('error');
       setDocxError(e.message || 'Could not generate Word document.');
@@ -861,12 +787,35 @@ function AttendanceReportCard({ sessions }) {
   }
   // ==== END added handlers ====
 
+  async function handleArchiveClick() {
+    if (!sessionId) return;
+    setShowArchiveConfirm(true);
+  }
+
+  async function handleArchiveConfirm() {
+    if (!sessionId) return;
+    setShowArchiveConfirm(false);
+    setArchiveState('loading');
+    setArchiveError('');
+    try {
+      const res = await fetch(`${BASE_URL}/archive/${sessionId}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Archive request failed (${res.status})`);
+      }
+      setArchiveState('done');
+    } catch (e) {
+      setArchiveState('error');
+      setArchiveError(e.message || 'Could not archive this event.');
+    }
+  }
+
   return (
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Attendance Report</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
-        Downloads are automatically saved to Archive with Download and Delete.
-      </p>
       <label style={{ fontSize: 13, fontWeight: 600 }}>Event</label>
       <OptionSelect
         options={sessions}
@@ -892,7 +841,33 @@ function AttendanceReportCard({ sessions }) {
           {docxState === 'loading' ? 'Generating…' : 'Download Word'}
         </button>
         {/* ==== END added buttons ==== */}
+        <button
+          className="btn-outline"
+          onClick={handleArchiveClick}
+          disabled={!sessionId || archiveState === 'loading' || archiveState === 'done'}
+          title={!sessionId ? 'Select a specific event above to archive it' : undefined}
+          style={{ minWidth: 140, color: 'var(--ivgva-danger)', borderColor: 'var(--ivgva-danger)' }}
+        >
+          {archiveState === 'loading' ? 'Archiving…' : archiveState === 'done' ? 'Archived ✓' : 'Archive This Event'}
+        </button>
       </div>
+      <DeleteConfirmationModal
+        isOpen={showArchiveConfirm}
+        onClose={() => setShowArchiveConfirm(false)}
+        onConfirm={handleArchiveConfirm}
+        title="Archive Event"
+        message={`Archive "${sessionName || sessionId}"? It will move to the Archive page and leave the active dashboard.`}
+        confirmText="Archive"
+        cancelText="Cancel"
+      />
+      {archiveState === 'error' && (
+        <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>{archiveError}</p>
+      )}
+      {archiveState === 'done' && (
+        <p style={{ fontSize: 12, color: 'var(--ivgva-success)', margin: '10px 0 0' }}>
+          Event archived — find it on the Archive page.
+        </p>
+      )}
       {(csvState === 'error' || pdfState === 'error' || xlsxState === 'error' || docxState === 'error') && (
         <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>
           {csvState === 'error' ? csvError : pdfState === 'error' ? pdfError : xlsxState === 'error' ? xlsxError : docxError}
@@ -917,23 +892,20 @@ function PenaltiesReportCard({ sessions }) {
   const [docxState, setDocxState] = useState('idle');
   const [docxError, setDocxError] = useState('');
   // ==== END added state ====
+  const [archiveState, setArchiveState] = useState('idle');
+  const [archiveError, setArchiveError] = useState('');
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
 
   const sessionName = sessions.find((s) => s.id === sessionId)?.name;
   const filterParams = buildFilterParams({ sessionId, from, to });
   const url = api.reportPenaltiesUrl(filterParams);
-  const archiveCtx = { sessionName: sessionName || (sessionId ? sessionId : null), from, to };
 
   async function handleCsvClick() {
     setCsvState('loading');
     setCsvError('');
     try {
-      const blob = await api.downloadPenaltiesCsv(filterParams);
+      await api.downloadPenaltiesCsv(filterParams);
       setCsvState('idle');
-      await autoSaveReportToArchive(
-        blob,
-        filterParams.sessionId ? `penalties-report-${filterParams.sessionId}.csv` : 'penalties-report.csv',
-        buildArchiveLabel('Penalties', archiveCtx),
-      );
     } catch (e) {
       setCsvState('error');
       setCsvError(e.message || 'Could not download CSV.');
@@ -944,13 +916,11 @@ function PenaltiesReportCard({ sessions }) {
     setPdfState('loading');
     setPdfError('');
     try {
-      const filename = sessionId ? `penalties-report-${sessionId}.pdf` : 'penalties-report.pdf';
-      const blob = await downloadReportAsPdf(url, {
+      await downloadReportAsPdf(url, {
         title: sessionId ? `Penalties Report — ${sessionName || sessionId}` : 'Penalties Report',
-        filename,
+        filename: sessionId ? `penalties-report-${sessionId}.pdf` : 'penalties-report.pdf',
       });
       setPdfState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Penalties', archiveCtx));
     } catch (e) {
       setPdfState('error');
       setPdfError(e.message || 'Could not generate PDF.');
@@ -962,13 +932,11 @@ function PenaltiesReportCard({ sessions }) {
     setXlsxState('loading');
     setXlsxError('');
     try {
-      const filename = sessionId ? `penalties-report-${sessionId}.xlsx` : 'penalties-report.xlsx';
-      const blob = await downloadReportAsXlsx(url, {
+      await downloadReportAsXlsx(url, {
         title: sessionId ? `Penalties — ${sessionName || sessionId}` : 'Penalties Report',
-        filename,
+        filename: sessionId ? `penalties-report-${sessionId}.xlsx` : 'penalties-report.xlsx',
       });
       setXlsxState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Penalties', archiveCtx));
     } catch (e) {
       setXlsxState('error');
       setXlsxError(e.message || 'Could not generate Excel file.');
@@ -979,13 +947,11 @@ function PenaltiesReportCard({ sessions }) {
     setDocxState('loading');
     setDocxError('');
     try {
-      const filename = sessionId ? `penalties-report-${sessionId}.docx` : 'penalties-report.docx';
-      const blob = await downloadReportAsDocx(url, {
+      await downloadReportAsDocx(url, {
         title: sessionId ? `Penalties Report — ${sessionName || sessionId}` : 'Penalties Report',
-        filename,
+        filename: sessionId ? `penalties-report-${sessionId}.docx` : 'penalties-report.docx',
       });
       setDocxState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Penalties', archiveCtx));
     } catch (e) {
       setDocxState('error');
       setDocxError(e.message || 'Could not generate Word document.');
@@ -993,11 +959,37 @@ function PenaltiesReportCard({ sessions }) {
   }
   // ==== END added handlers ====
 
+  async function handleArchiveClick() {
+    if (!sessionId) return;
+    setShowArchiveConfirm(true);
+  }
+
+  async function handleArchiveConfirm() {
+    if (!sessionId) return;
+    setShowArchiveConfirm(false);
+    setArchiveState('loading');
+    setArchiveError('');
+    try {
+      const res = await fetch(`${BASE_URL}/archive/${sessionId}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Archive request failed (${res.status})`);
+      }
+      setArchiveState('done');
+    } catch (e) {
+      setArchiveState('error');
+      setArchiveError(e.message || 'Could not archive this event.');
+    }
+  }
+
   return (
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Penalties Report</h3>
       <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
-        Full log of all penalties charged, including paid/unpaid status. Downloads are automatically saved to Archive with Download and Delete.
+        Full log of all penalties charged, including paid/unpaid status.
       </p>
       <label style={{ fontSize: 13, fontWeight: 600 }}>Event</label>
       <OptionSelect
@@ -1024,400 +1016,33 @@ function PenaltiesReportCard({ sessions }) {
           {docxState === 'loading' ? 'Generating…' : 'Download Word'}
         </button>
         {/* ==== END added buttons ==== */}
+        <button
+          className="btn-outline"
+          onClick={handleArchiveClick}
+          disabled={!sessionId || archiveState === 'loading' || archiveState === 'done'}
+          title={!sessionId ? 'Select a specific event above to archive it' : undefined}
+          style={{ minWidth: 140, color: 'var(--ivgva-danger)', borderColor: 'var(--ivgva-danger)' }}
+        >
+          {archiveState === 'loading' ? 'Archiving…' : archiveState === 'done' ? 'Archived ✓' : 'Archive This Event'}
+        </button>
       </div>
-      {(csvState === 'error' || pdfState === 'error' || xlsxState === 'error' || docxState === 'error') && (
-        <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>
-          {csvState === 'error' ? csvError : pdfState === 'error' ? pdfError : xlsxState === 'error' ? xlsxError : docxError}
+      <DeleteConfirmationModal
+        isOpen={showArchiveConfirm}
+        onClose={() => setShowArchiveConfirm(false)}
+        onConfirm={handleArchiveConfirm}
+        title="Archive Event"
+        message={`Archive "${sessionName || sessionId}"? It will move to the Archive page and leave the active dashboard.`}
+        confirmText="Archive"
+        cancelText="Cancel"
+      />
+      {archiveState === 'error' && (
+        <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>{archiveError}</p>
+      )}
+      {archiveState === 'done' && (
+        <p style={{ fontSize: 12, color: 'var(--ivgva-success)', margin: '10px 0 0' }}>
+          Event archived — find it on the Archive page.
         </p>
       )}
-    </div>
-  );
-}
-
-/* ---------- Contributions matrix export helpers ---------- */
-
-function purposeCellText(purposeDetail, expectedAmount, currency = '\u20B1') {
-  if (!purposeDetail || purposeDetail.paid === 0) return 'Unpaid';
-  if (purposeDetail.remaining === 0) return `Paid ${currency}${purposeDetail.paid}`;
-  return `${currency}${purposeDetail.paid} / ${currency}${expectedAmount}`;
-}
-
-const CONTRIB_COLORS = {
-  paid:   { r: 34, g: 197, b: 94,  hex: '22c55e' },
-  unpaid: { r: 239, g: 68, b: 68,  hex: 'ef4444' },
-  partial:{ r: 245, g: 158, b: 11, hex: 'f59e0b' },
-};
-
-function buildContributionCellColors(matrixData, activePurposes) {
-  const map = new Map();
-  matrixData.rows.forEach((row, ri) => {
-    activePurposes.forEach((p, ci) => {
-      const d = row.purposeDetails[p.name];
-      const paid = d?.paid || 0;
-      const remaining = d?.remaining ?? p.amount;
-      let status;
-      if (paid === 0) status = 'unpaid';
-      else if (remaining === 0) status = 'paid';
-      else status = 'partial';
-      map.set(`${ri}-${ci + 2}`, CONTRIB_COLORS[status]);
-    });
-  });
-  return map;
-}
-
-function buildContributionsMatrixTable(matrixData, activePurposes, currency = '\u20B1') {
-  const header_ = ['#', 'Member', ...activePurposes.map((p) => p.name), 'Total Unpaid', 'Total Paid', 'All Total'];
-  const body = matrixData.rows.map((row, i) => {
-    const purposeCells = activePurposes.map((p) => {
-      const d = row.purposeDetails[p.name];
-      return purposeCellText(d, p.amount, currency);
-    });
-    return [
-      String(i + 1),
-      row.fullName,
-      ...purposeCells,
-      `${currency}${row.totalUnpaid.toLocaleString()}`,
-      `${currency}${row.totalPaid.toLocaleString()}`,
-      `${currency}${row.allTotal.toLocaleString()}`,
-    ];
-  });
-  const totalsRow = [
-    '',
-    'TOTALS',
-    ...activePurposes.map((p) => {
-      const t = matrixData.totals.purposes[p.name];
-      return `${currency}${t.paid.toLocaleString()}`;
-    }),
-    `${currency}${matrixData.totals.totalUnpaid.toLocaleString()}`,
-    `${currency}${matrixData.totals.totalPaid.toLocaleString()}`,
-    `${currency}${matrixData.totals.allTotal.toLocaleString()}`,
-  ];
-  body.push(totalsRow);
-
-  const colCount = header_.length;
-  const columnStyles = { 0: { halign: 'right', cellWidth: 28 } };
-  for (let c = 1; c < colCount; c += 1) {
-    columnStyles[c] = { halign: c >= 2 && c < colCount - 3 ? 'center' : 'right' };
-  }
-  return { header_, body, columnStyles, colCount };
-}
-
-function buildContributionsMatrixCsv(matrixData, activePurposes) {
-  const headers = ['Member', ...activePurposes.map((p) => p.name), 'Total Unpaid', 'Total Paid', 'All Total Amount'];
-  const rows = matrixData.rows.map((row) => {
-    const purposeCells = activePurposes.map((p) => {
-      const d = row.purposeDetails[p.name];
-      return purposeCellText(d, p.amount);
-    });
-    return [
-      row.fullName,
-      ...purposeCells,
-      row.totalUnpaid,
-      row.totalPaid,
-      row.allTotal,
-    ];
-  });
-  return [headers, ...rows];
-}
-
-async function downloadContributionsReportAsCsv({ matrixData, activePurposes, filename }) {
-  const csvRows = buildContributionsMatrixCsv(matrixData, activePurposes);
-  const csvContent = csvRows.map((row) =>
-    row.map((v) => {
-      const s = String(v ?? '');
-      return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
-    }).join(',')
-  ).join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-  downloadBlob(blob, filename);
-  return blob;
-}
-
-async function downloadContributionsReportAsPdf({ matrixData, activePurposes, title, filename }) {
-  if (matrixData.rows.length === 0) throw new Error('No data found for the selected filters.');
-  const table = buildContributionsMatrixTable(matrixData, activePurposes, '');
-  const cellColors = buildContributionCellColors(matrixData, activePurposes);
-  const orientation = table.colCount > 6 ? 'landscape' : 'portrait';
-  const doc = new jsPDF({ orientation, unit: 'pt', format: 'a4' });
-  const logoDataUrl = await getLogoDataUrl();
-  renderReportTable(doc, {
-    title,
-    table,
-    logoDataUrl,
-    showPageOfTotal: true,
-    didParseCell(data) {
-      if (data.section !== 'body') return;
-      const key = `${data.row.index}-${data.column.index}`;
-      const color = cellColors.get(key);
-      if (color) {
-        data.cell.styles.fillColor = [color.r, color.g, color.b];
-        data.cell.styles.textColor = [255, 255, 255];
-      }
-    },
-  });
-  doc.save(filename);
-  return doc.output('blob');
-}
-
-async function downloadContributionsReportAsXlsx({ matrixData, activePurposes, title, filename }) {
-  if (matrixData.rows.length === 0) throw new Error('No data found for the selected filters.');
-  const table = buildContributionsMatrixTable(matrixData, activePurposes);
-  const cellColors = buildContributionCellColors(matrixData, activePurposes);
-  const wb = new ExcelJS.Workbook();
-  const sheetName = title.replace(/[\\/?*[\]]/g, '').slice(0, 31);
-  const ws = wb.addWorksheet(sheetName);
-  const { startRow, startCol } = await addLetterheadToWorksheet(wb, ws, title);
-  writeReportTable(ws, table, startRow, startCol);
-  table.body.forEach((row, ri) => {
-    const isTotalsRow = row[1] === 'TOTALS';
-    if (isTotalsRow) return;
-    row.forEach((_, ci) => {
-      const key = `${ri}-${ci}`;
-      const color = cellColors.get(key);
-      if (color) {
-        const cell = ws.getRow(startRow + 1 + ri).getCell(startCol + ci);
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${color.hex}` } };
-        cell.font = { color: { argb: 'FFFFFFFF' }, bold: true };
-      }
-    });
-  });
-  const blob = new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  downloadBlob(blob, filename);
-  return blob;
-}
-
-async function downloadContributionsReportAsDocx({ matrixData, activePurposes, title, filename }) {
-  if (matrixData.rows.length === 0) throw new Error('No data found for the selected filters.');
-  const table = buildContributionsMatrixTable(matrixData, activePurposes);
-  const cellColors = buildContributionCellColors(matrixData, activePurposes);
-  const logoBuffer = await getLogoArrayBuffer();
-  const doc = new Document({
-    sections: [{
-      properties: DOCX_PAGE_PROPERTIES,
-      children: [
-        ...buildDocxLetterhead(logoBuffer),
-        ...buildContributionsReportDocxSection(title, table, cellColors),
-      ],
-    }],
-  });
-  const blob = await Packer.toBlob(doc);
-  downloadBlob(blob, filename);
-  return blob;
-}
-
-/* ---------- Contributions report card ---------- */
-function ContributionsReportCard() {
-  const [contributions, setContributions] = useState([]);
-  const [purposes, setPurposes] = useState([]);
-  const [loadError, setLoadError] = useState('');
-  const [purpose, setPurpose] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [csvState, setCsvState] = useState('idle');
-  const [csvError, setCsvError] = useState('');
-  const [pdfState, setPdfState] = useState('idle');
-  const [pdfError, setPdfError] = useState('');
-  const [xlsxState, setXlsxState] = useState('idle');
-  const [xlsxError, setXlsxError] = useState('');
-  const [docxState, setDocxState] = useState('idle');
-  const [docxError, setDocxError] = useState('');
-
-  useEffect(() => {
-    Promise.all([api.listContributions(), api.listPurposes()])
-      .then(([cData, pData]) => {
-        setContributions(cData.contributions || []);
-        setPurposes(pData.purposes || []);
-      })
-      .catch((e) => setLoadError(e.message || 'Could not load contributions data.'));
-  }, []);
-
-  const filtered = contributions.filter((c) => {
-    if (from && c.created_at < from) return false;
-    if (to && c.created_at > endOfDay(to)) return false;
-    if (purpose && c.purpose !== purpose) return false;
-    return true;
-  });
-
-  const activePurposes = purpose
-    ? purposes.filter((p) => p.name === purpose)
-    : purposes.filter((p) => !p.archived);
-
-  const matrixData = (() => {
-    const memberMap = new Map();
-    for (const c of filtered) {
-      if (!memberMap.has(c.member_id)) {
-        memberMap.set(c.member_id, { memberId: c.member_id, fullName: c.full_name, purposes: {}, totalPaid: 0 });
-      }
-      const entry = memberMap.get(c.member_id);
-      entry.purposes[c.purpose] = (entry.purposes[c.purpose] || 0) + c.amount;
-      entry.totalPaid += c.amount;
-    }
-
-    const rows = [];
-    for (const [, entry] of memberMap) {
-      const purposeDetails = {};
-      let totalUnpaid = 0;
-      let totalPaid = 0;
-      for (const p of activePurposes) {
-        const paid = entry.purposes[p.name] || 0;
-        const remaining = Math.max(0, p.amount - paid);
-        purposeDetails[p.name] = { paid, remaining };
-        totalPaid += paid;
-        totalUnpaid += remaining;
-      }
-      rows.push({ ...entry, purposeDetails, totalPaid, totalUnpaid, allTotal: totalPaid + totalUnpaid });
-    }
-
-    rows.sort((a, b) => (a.fullName || '').localeCompare(b.fullName || ''));
-
-    const totals = { totalUnpaid: 0, totalPaid: 0, allTotal: 0, purposes: {} };
-    for (const p of activePurposes) {
-      totals.purposes[p.name] = { paid: 0, remaining: 0 };
-    }
-    for (const row of rows) {
-      totals.totalUnpaid += row.totalUnpaid;
-      totals.totalPaid += row.totalPaid;
-      totals.allTotal += row.allTotal;
-      for (const p of activePurposes) {
-        const d = row.purposeDetails[p.name];
-        if (d) {
-          totals.purposes[p.name].paid += d.paid;
-          totals.purposes[p.name].remaining += d.remaining;
-        }
-      }
-    }
-
-    return { rows, totals };
-  })();
-
-  const archiveCtx = { purpose: purpose || null, from, to };
-
-  async function handleCsvClick() {
-    setCsvState('loading');
-    setCsvError('');
-    try {
-      const filename = purpose ? `contributions-report-${purpose}.csv` : 'contributions-report.csv';
-      const blob = await downloadContributionsReportAsCsv({ matrixData, activePurposes, filename });
-      setCsvState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Contributions', archiveCtx));
-    } catch (e) {
-      setCsvState('error');
-      setCsvError(e.message || 'Could not download CSV.');
-    }
-  }
-
-  async function handlePdfClick() {
-    setPdfState('loading');
-    setPdfError('');
-    try {
-      const filename = purpose ? `contributions-report-${purpose}.pdf` : 'contributions-report.pdf';
-      const blob = await downloadContributionsReportAsPdf({
-        matrixData,
-        activePurposes,
-        title: purpose ? `Contributions Report — ${purpose}` : 'Contributions Report',
-        filename,
-      });
-      setPdfState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Contributions', archiveCtx));
-    } catch (e) {
-      setPdfState('error');
-      setPdfError(e.message || 'Could not generate PDF.');
-    }
-  }
-
-  async function handleXlsxClick() {
-    setXlsxState('loading');
-    setXlsxError('');
-    try {
-      const filename = purpose ? `contributions-report-${purpose}.xlsx` : 'contributions-report.xlsx';
-      const blob = await downloadContributionsReportAsXlsx({
-        matrixData,
-        activePurposes,
-        title: purpose ? `Contributions — ${purpose}` : 'Contributions Report',
-        filename,
-      });
-      setXlsxState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Contributions', archiveCtx));
-    } catch (e) {
-      setXlsxState('error');
-      setXlsxError(e.message || 'Could not generate Excel file.');
-    }
-  }
-
-  async function handleDocxClick() {
-    setDocxState('loading');
-    setDocxError('');
-    try {
-      const filename = purpose ? `contributions-report-${purpose}.docx` : 'contributions-report.docx';
-      const blob = await downloadContributionsReportAsDocx({
-        matrixData,
-        activePurposes,
-        title: purpose ? `Contributions Report — ${purpose}` : 'Contributions Report',
-        filename,
-      });
-      setDocxState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Contributions', archiveCtx));
-    } catch (e) {
-      setDocxState('error');
-      setDocxError(e.message || 'Could not generate Word document.');
-    }
-  }
-
-  return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <h3 style={{ marginTop: 0 }}>Contributions Report</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
-        Contribution records with payment status per purpose. Downloads are automatically saved to Archive with Download and Delete.
-      </p>
-
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        <div style={{ flex: 1, minWidth: 180 }}>
-          <label style={{ fontSize: 13, fontWeight: 600 }}>Purpose</label>
-          <select
-            className="input"
-            value={purpose}
-            onChange={(e) => setPurpose(e.target.value)}
-            style={{ marginTop: 6, width: '100%', colorScheme: 'dark', backgroundColor: 'var(--ivgva-card, #241b13)', color: 'var(--ivgva-text, #f1e7d8)' }}
-          >
-            <option value="" style={{ backgroundColor: 'var(--ivgva-card, #241b13)', color: 'var(--ivgva-text, #f1e7d8)' }}>All purposes</option>
-            {purposes.filter((p) => !p.archived).map((p) => (
-              <option key={p.id} value={p.name} style={{ backgroundColor: 'var(--ivgva-card, #241b13)', color: 'var(--ivgva-text, #f1e7d8)' }}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div style={{ flex: 1 }}>
-          <label style={{ fontSize: 13, fontWeight: 600 }}>From</label>
-          <input type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} style={{ marginTop: 6, width: '100%' }} />
-        </div>
-        <div style={{ flex: 1 }}>
-          <label style={{ fontSize: 13, fontWeight: 600 }}>To</label>
-          <input type="date" className="input" value={to} onChange={(e) => setTo(e.target.value)} style={{ marginTop: 6, width: '100%' }} />
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-        <button className="btn" onClick={handleCsvClick} disabled={csvState === 'loading'} style={{ minWidth: 140 }}>
-          {csvState === 'loading' ? 'Downloading…' : 'Download CSV'}
-        </button>
-        <button className="btn-outline" onClick={handlePdfClick} disabled={pdfState === 'loading'} style={{ minWidth: 140 }}>
-          {pdfState === 'loading' ? 'Generating…' : 'Download PDF'}
-        </button>
-        <button className="btn-outline" onClick={handleXlsxClick} disabled={xlsxState === 'loading'} style={{ minWidth: 140 }}>
-          {xlsxState === 'loading' ? 'Generating…' : 'Download Excel'}
-        </button>
-        <button className="btn-outline" onClick={handleDocxClick} disabled={docxState === 'loading'} style={{ minWidth: 140 }}>
-          {docxState === 'loading' ? 'Generating…' : 'Download Word'}
-        </button>
-      </div>
-
-      {loadError && <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0' }}>{loadError}</p>}
-
-      {matrixData.rows.length === 0 && (
-        <p style={{ fontSize: 13, color: 'var(--ivgva-muted)' }}>No contributions found for the selected filters.</p>
-      )}
-
       {(csvState === 'error' || pdfState === 'error' || xlsxState === 'error' || docxState === 'error') && (
         <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>
           {csvState === 'error' ? csvError : pdfState === 'error' ? pdfError : xlsxState === 'error' ? xlsxError : docxError}
@@ -1440,9 +1065,11 @@ function CombinedReportCard({ sessions }) {
   const [docxState, setDocxState] = useState('idle');
   const [docxError, setDocxError] = useState('');
   // ==== END added state ====
+  const [archiveState, setArchiveState] = useState('idle');
+  const [archiveError, setArchiveError] = useState('');
+  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
 
   const sessionName = sessions.find((s) => s.id === sessionId)?.name;
-  const archiveCtx = { sessionName: sessionName || (sessionId ? sessionId : null), from, to };
 
   async function handleClick() {
     setState('loading');
@@ -1451,10 +1078,12 @@ function CombinedReportCard({ sessions }) {
       const filterParams = buildFilterParams({ sessionId, from, to });
       const attendanceUrl = api.reportAttendanceUrl(filterParams);
       const penaltiesUrl = api.reportPenaltiesUrl(filterParams);
-      const filename = sessionId ? `combined-report-${sessionId}.pdf` : 'combined-report.pdf';
-      const blob = await downloadCombinedReportAsPdf({ attendanceUrl, penaltiesUrl, filename });
+      await downloadCombinedReportAsPdf({
+        attendanceUrl,
+        penaltiesUrl,
+        filename: sessionId ? `combined-report-${sessionId}.pdf` : 'combined-report.pdf',
+      });
       setState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Combined', archiveCtx));
     } catch (e) {
       setState('error');
       setError(e.message || 'Could not generate the combined report.');
@@ -1467,14 +1096,12 @@ function CombinedReportCard({ sessions }) {
     setXlsxError('');
     try {
       const filterParams = buildFilterParams({ sessionId, from, to });
-      const filename = sessionId ? `combined-report-${sessionId}.xlsx` : 'combined-report.xlsx';
-      const blob = await downloadCombinedReportAsXlsx({
+      await downloadCombinedReportAsXlsx({
         attendanceUrl: api.reportAttendanceUrl(filterParams),
         penaltiesUrl: api.reportPenaltiesUrl(filterParams),
-        filename,
+        filename: sessionId ? `combined-report-${sessionId}.xlsx` : 'combined-report.xlsx',
       });
       setXlsxState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Combined', archiveCtx));
     } catch (e) {
       setXlsxState('error');
       setXlsxError(e.message || 'Could not generate Excel file.');
@@ -1486,14 +1113,12 @@ function CombinedReportCard({ sessions }) {
     setDocxError('');
     try {
       const filterParams = buildFilterParams({ sessionId, from, to });
-      const filename = sessionId ? `combined-report-${sessionId}.docx` : 'combined-report.docx';
-      const blob = await downloadCombinedReportAsDocx({
+      await downloadCombinedReportAsDocx({
         attendanceUrl: api.reportAttendanceUrl(filterParams),
         penaltiesUrl: api.reportPenaltiesUrl(filterParams),
-        filename,
+        filename: sessionId ? `combined-report-${sessionId}.docx` : 'combined-report.docx',
       });
       setDocxState('idle');
-      await autoSaveReportToArchive(blob, filename, buildArchiveLabel('Combined', archiveCtx));
     } catch (e) {
       setDocxState('error');
       setDocxError(e.message || 'Could not generate Word document.');
@@ -1501,11 +1126,37 @@ function CombinedReportCard({ sessions }) {
   }
   // ==== END added handlers ====
 
+  async function handleArchiveClick() {
+    if (!sessionId) return;
+    setShowArchiveConfirm(true);
+  }
+
+  async function handleArchiveConfirm() {
+    if (!sessionId) return;
+    setShowArchiveConfirm(false);
+    setArchiveState('loading');
+    setArchiveError('');
+    try {
+      const res = await fetch(`${BASE_URL}/archive/${sessionId}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `Archive request failed (${res.status})`);
+      }
+      setArchiveState('done');
+    } catch (e) {
+      setArchiveState('error');
+      setArchiveError(e.message || 'Could not archive this event.');
+    }
+  }
+
   return (
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Combined Report</h3>
       <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
-        Attendance and Penalties together in a single file, filtered the same way. Downloads are automatically saved to Archive with Download and Delete.
+        Attendance and Penalties together in a single PDF, filtered the same way.
       </p>
       <label style={{ fontSize: 13, fontWeight: 600 }}>Event</label>
       <OptionSelect
@@ -1529,7 +1180,33 @@ function CombinedReportCard({ sessions }) {
           {docxState === 'loading' ? 'Generating…' : 'Download Combined Word'}
         </button>
         {/* ==== END added buttons ==== */}
+        <button
+          className="btn-outline"
+          onClick={handleArchiveClick}
+          disabled={!sessionId || archiveState === 'loading' || archiveState === 'done'}
+          title={!sessionId ? 'Select a specific event above to archive it' : undefined}
+          style={{ minWidth: 140, color: 'var(--ivgva-danger)', borderColor: 'var(--ivgva-danger)' }}
+        >
+          {archiveState === 'loading' ? 'Archiving…' : archiveState === 'done' ? 'Archived ✓' : 'Archive This Event'}
+        </button>
       </div>
+      <DeleteConfirmationModal
+        isOpen={showArchiveConfirm}
+        onClose={() => setShowArchiveConfirm(false)}
+        onConfirm={handleArchiveConfirm}
+        title="Archive Event"
+        message={`Archive "${sessionName || sessionId}"? It will move to the Archive page and leave the active dashboard.`}
+        confirmText="Archive"
+        cancelText="Cancel"
+      />
+      {archiveState === 'error' && (
+        <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>{archiveError}</p>
+      )}
+      {archiveState === 'done' && (
+        <p style={{ fontSize: 12, color: 'var(--ivgva-success)', margin: '10px 0 0' }}>
+          Event archived — find it on the Archive page.
+        </p>
+      )}
       {(state === 'error' || xlsxState === 'error' || docxState === 'error') && (
         <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>
           {state === 'error' ? error : xlsxState === 'error' ? xlsxError : docxError}
@@ -1675,7 +1352,6 @@ function BackupCard() {
 const REPORT_TABS = [
   { id: 'attendance', label: 'Attendance' },
   { id: 'penalties', label: 'Penalties' },
-  { id: 'contributions', label: 'Contributions' },
   { id: 'backup', label: 'Backup' },
 ];
 
@@ -1703,8 +1379,6 @@ function TabBar({ activeTab, onTabChange }) {
 }
 
 export default function Reports() {
-  const { user } = useAuth();
-  const admin = isAdmin(user);
   const [activeTab, setActiveTab] = useState('attendance');
   const [sessions, setSessions] = useState([]);
   const [sessionsError, setSessionsError] = useState('');
@@ -1731,10 +1405,7 @@ export default function Reports() {
       {activeTab === 'penalties' && (
         <PenaltiesReportCard sessions={sessions} />
       )}
-      {activeTab === 'contributions' && (
-        <ContributionsReportCard />
-      )}
-      {activeTab === 'backup' && admin && (
+      {activeTab === 'backup' && (
         <BackupCard />
       )}
     </div>

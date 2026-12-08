@@ -19,15 +19,13 @@ export default function DeleteConfirmationModal({
   title = 'Delete',
   message,
   confirmText = 'Delete',
-  cancelText = 'Cancel',
-  isLoading = false,
-  error = null
+  cancelText = 'Cancel'
 }) {
   if (!isOpen) return null;
 
   function handleConfirm() {
-    if (isLoading) return;
     onConfirm();
+    onClose();
   }
 
   return (
@@ -41,7 +39,6 @@ export default function DeleteConfirmationModal({
         justifyContent: 'center',
         zIndex: 100
       }}
-      onClick={isLoading ? undefined : onClose}
     >
       <div
         style={{
@@ -90,35 +87,18 @@ export default function DeleteConfirmationModal({
           {message}
         </p>
 
-        {error && (
-          <p style={{ fontSize: 13, color: 'var(--ivgva-red)', marginBottom: 16, marginTop: -16 }}>
-            {error}
-          </p>
-        )}
-
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button
-            className="btn-outline"
-            type="button"
-            onClick={onClose}
-            style={{ flex: 1 }}
-            disabled={isLoading}
-          >
+          <button className="btn-outline" type="button" onClick={onClose} style={{ flex: 1 }}>
             {cancelText}
           </button>
           <button
             type="button"
             onClick={handleConfirm}
-            style={{
-              ...DANGER_BUTTON_STYLE,
-              opacity: isLoading ? 0.7 : 1,
-              cursor: isLoading ? 'not-allowed' : 'pointer'
-            }}
-            disabled={isLoading}
-            onMouseEnter={(e) => { if (!isLoading) { e.currentTarget.style.background = 'var(--ivgva-magenta-hover)'; e.currentTarget.style.borderColor = 'var(--ivgva-magenta-hover)'; } }}
+            style={DANGER_BUTTON_STYLE}
+            onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--ivgva-magenta-hover)'; e.currentTarget.style.borderColor = 'var(--ivgva-magenta-hover)'; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--ivgva-magenta)'; e.currentTarget.style.borderColor = 'var(--ivgva-magenta)'; }}
           >
-            {isLoading ? 'Deleting…' : confirmText}
+            {confirmText}
           </button>
         </div>
       </div>

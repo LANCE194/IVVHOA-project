@@ -1,80 +1,59 @@
 import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { dbConfig } from '../config/db.config.js';
+import { migrate } from './migrator.js';
+import { isForeignDatabase, importLegacyDatabase } from './legacyImport.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+if (dbConfig.path !== ':memory:') {
+  fs.mkdirSync(path.dirname(dbConfig.path), { recursive: true });
+}
 
-const dbDir = path.dirname(dbConfig.path);
-if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir, { recursive: true });
+// A database made by an incompatible earlier build (the previous desktop
+// release) can't be migrated in place. It is renamed — never modified — and
+// its data is imported into a fresh database by runMigrations().
+function setAsideForeignDatabase(file) {
+  if (!isForeignDatabase(file)) return null;
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  const moved = file.replace(/\.db$/i, '') + `.previous-version-${stamp}.db`;
+  fs.renameSync(file, moved);
+  for (const ext of ['-wal', '-shm']) {
+    if (fs.existsSync(file + ext)) fs.renameSync(file + ext, moved + ext);
+  }
+  console.log(`[db] Database from a previous version kept as ${moved}; importing its data into a new database.`);
+  return moved;
+}
+const previousVersionFile = setAsideForeignDatabase(dbConfig.path);
 
+// better-sqlite3 is the primary, local, synchronous store: every request is
+// served from this file, so the app is fast and keeps working offline.
+// Turso replication (database/sync) runs alongside it in the background.
 export const db = new Database(dbConfig.path);
 db.pragma('journal_mode = WAL');
+db.pragma('synchronous = NORMAL');
+db.pragma('busy_timeout = 5000');
 db.pragma('foreign_keys = ON');
 
 export function runMigrations() {
-  const files = [
-    '001_init_core.sql',
-    '002_add_guests.sql',
-    '004_add_certs.sql',
-    '005_add_payments.sql',
-    '006_add_calendar.sql',
-    '007_add_archive.sql',
-    '008_add_passreset.sql',
-    '009_add_settings.sql',
-    '010_add_session_location.sql',
-    '011_drop_events.sql',
-    '012_session_time_windows.sql',
-    '013_add_treasurer_role.sql',
-    '014_drop_certificates.sql',
-    '015_add_proxy_name.sql',
-    '016_add_session_penalty_columns.sql',
-    '017_add_penalty_archived.sql',
-    '018_add_payment_void_columns.sql',
-    '019_add_contributions.sql',
-    '020_add_contribution_purposes.sql',
-    '021_add_expected_amount.sql',
-    '022_remove_member_role_and_guests.sql',
-    '023_relax_audit_log_fk.sql',
-    '024_simplify_penalties.sql',
-    '025_add_expected_amount_and_method_to_penalties.sql',
-    '026_add_penalty_payment_tracking.sql',
-    '027_add_archive_files.sql',
-    '028_drop_session_archives.sql'
-  ];
+  const ran = migrate(db);
+  if (previousVersionFile) {
+    try {
+      const report = importLegacyDatabase(db, previousVersionFile);
+      const parts = Object.entries(report.tables).filter(([, t]) => t.imported).map(([n, t]) => `${n} ${t.imported}`);
+      console.log(`[db] Imported from previous version: ${parts.join(', ') || 'nothing'} (${report.skipped} rows skipped or already present).`);
+    } catch (err) {
+      console.error(`[db] Import from ${previousVersionFile} failed: ${err.message}. The file is untouched; import it from Settings → Data & Storage.`);
+    }
+  }
+  return ran;
+}
 
-  // Create a migrations-tracking table so each migration runs only once.
+// Runs fn with foreign key enforcement suspended (PRAGMA cannot change inside
+// a transaction, so callers wrap their own transaction inside fn).
+export function withForeignKeysOff(fn) {
   db.pragma('foreign_keys = OFF');
   try {
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS schema_migrations (
-        filename TEXT PRIMARY KEY,
-        applied_at TEXT NOT NULL DEFAULT (datetime('now'))
-      )
-    `);
-
-    const already = new Set(
-      db.prepare('SELECT filename FROM schema_migrations').all().map(r => r.filename)
-    );
-
-    for (const file of files) {
-      if (already.has(file)) continue;
-
-      const sql = fs.readFileSync(path.join(__dirname, file), 'utf8');
-      try {
-        db.exec(sql);
-        db.prepare('INSERT INTO schema_migrations (filename) VALUES (?)').run(file);
-        console.log(`  ✓ Applied migration: ${file}`);
-      } catch (err) {
-        if (err.code === 'SQLITE_ERROR' && /duplicate column name/i.test(err.message)) {
-          db.prepare('INSERT INTO schema_migrations (filename) VALUES (?)').run(file);
-          console.log(`  ⚠ Skipped migration (column already exists): ${file}`);
-        } else {
-          throw err;
-        }
-      }
-    }
+    return fn();
   } finally {
     db.pragma('foreign_keys = ON');
   }

@@ -53,6 +53,10 @@ export const penaltyEngine = {
   // Run when a session closes: any member who never checked in gets
   // marked absent and charged.
   chargeAbsenteesForSession(sessionId) {
+    return db.transaction(() => this._chargeAbsentees(sessionId))();
+  },
+
+  _chargeAbsentees(sessionId) {
     const members = db.prepare('SELECT id FROM members WHERE status = ?').all('active');
     const charged = [];
 

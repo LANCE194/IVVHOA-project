@@ -1,17 +1,6 @@
 import { db } from '../db.js';
-import { v4 as uuid } from 'uuid';
-
-// Philippine Standard Time is a fixed UTC+8 offset (no DST). We compute
-// "now" manually instead of relying on SQLite's datetime('now'), because
-// that returns UTC and would drift 8 hours from the PH wall-clock time a
-// session's scheduled_start represents. Keeping this the same helper/format
-// as Session.js so check_in_at / check_out_at line up with scheduled_start.
-function nowPH() {
-  const phMs = Date.now() + 8 * 60 * 60 * 1000;
-  const d = new Date(phMs);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
-}
+import { randomUUID as uuid } from 'crypto';
+import { nowPH } from '../../utils/time.js';
 
 export const Attendance = {
   findBySession(sessionId) {
@@ -81,6 +70,6 @@ export const Attendance = {
   // Undo a scan entirely — removes the record so the member can scan again.
   delete(id) {
     const result = db.prepare('DELETE FROM attendance WHERE id = ?').run(id);
-    return { deleted: result.changes.. };
+    return { deleted: result.changes };
   }
 };

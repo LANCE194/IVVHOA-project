@@ -4,6 +4,11 @@ import { AuditLog } from '../database/models/AuditLog.js';
 import { qrService } from '../services/qrService.js';
 import { authGuard } from '../middleware/authGuard.js';
 import { roleCheck } from '../middleware/roleCheck.js';
+import multer from 'multer';
+import { planImport, commitImport, IMPORT_TEMPLATE_CSV } from '../services/memberImportService.js';
+
+// Import files are kept in memory only (temporary data) and never stored.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const router = Router();
 
@@ -11,6 +16,25 @@ router.use(authGuard);
 
 router.get('/', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {
   res.json({ members: Member.findAll() });
+});
+
+// Bulk import (must be registered before '/:id').
+router.get('/import/template', roleCheck(['admin']), (req, res) => {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', 'attachment; filename="members-import-template.csv"');
+  res.send(IMPORT_TEMPLATE_CSV);
+});
+
+router.post('/import', roleCheck(['admin']), upload.single('file'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Choose a CSV or Excel file to import.' });
+  try {
+    if (req.query.dryRun === 'true') return res.json({ dryRun: true, ...planImport(req.file.buffer) });
+    const result = commitImport(req.file.buffer);
+    AuditLog.record({ userId: req.user.id, action: 'member_import', targetType: 'member', targetId: 'bulk', details: { file: req.file.originalname, created: result.created, skipped: result.skip, errors: result.errors } });
+    res.json({ dryRun: false, ...result });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 });
 
 router.get('/:id', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {

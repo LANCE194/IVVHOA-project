@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import logo from '../assets/village-removebg-preview.png';
-import LiveClock from '../components/LiveClock.jsx';
 
 /* Inline SVG Icon Helpers for zero-dependency reliability & crisp visuals */
 const Icons = {
@@ -46,11 +45,6 @@ const Icons = {
       <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
     </svg>
   ),
-  Contributions: () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-    </svg>
-  ),
   Calendar: () => (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -92,6 +86,12 @@ const Icons = {
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="12" cy="12" r="3" />
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
+  ),
+  Users: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="11" width="18" height="11" rx="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
     </svg>
   ),
   About: () => (
@@ -139,7 +139,7 @@ const NAV_SECTIONS = [
     roles: ['admin', 'secretary', 'treasurer'],
     items: [
       { to: '/dashboard', label: 'Dashboard', icon: Icons.Dashboard },
-      { to: '/live', label: 'Live Attendance', icon: Icons.LiveScan, badge: 'Live', roles: ['admin', 'secretary'], matchPattern: /^\/live$|^\/sessions\/[^/]+\/live$/ },
+      { to: '/live', label: 'Live Attendance', icon: Icons.LiveScan, badge: 'Live', roles: ['admin', 'secretary'] },
       { to: '/sessions', label: 'Event Management', icon: Icons.Sessions, roles: ['admin', 'secretary'] }
     ]
   },
@@ -148,26 +148,26 @@ const NAV_SECTIONS = [
     roles: ['admin', 'secretary', 'treasurer'],
     items: [
       { to: '/members', label: 'Members', icon: Icons.Members },
-      { to: '/penalties', label: 'Penalties & Fees', icon: Icons.Penalties, roles: ['admin', 'treasurer', 'secretary'] },
-      { to: '/contributions', label: 'Contributions', icon: Icons.Contributions, roles: ['admin', 'treasurer', 'secretary'] },
+      { to: '/penalties', label: 'Penalties & Fees', icon: Icons.Penalties, roles: ['admin', 'treasurer'] },
       { to: '/calendar', label: 'Calendar', icon: Icons.Calendar, roles: ['admin', 'secretary'] }
     ]
   },
   {
     title: 'Analytics & Reports',
-    roles: ['admin', 'treasurer', 'secretary'],
+    roles: ['admin', 'treasurer'],
     items: [
-      { to: '/analytics', label: 'Analytics', icon: Icons.Analytics, roles: ['admin', 'treasurer', 'secretary'] },
-      { to: '/reports', label: 'Reports', icon: Icons.Reports, roles: ['admin', 'treasurer', 'secretary'] },
-      { to: '/audit-log', label: 'Audit Log', icon: Icons.AuditLog, adminOnly: true, roles: ['admin', 'secretary'] },
-      { to: '/archive', label: 'Archive', icon: Icons.Archive, adminOnly: true, roles: ['admin', 'secretary', 'treasurer'] }
+      { to: '/analytics', label: 'Analytics', icon: Icons.Analytics, roles: ['admin', 'treasurer'] },
+      { to: '/reports', label: 'Reports', icon: Icons.Reports, roles: ['admin', 'treasurer'] },
+      { to: '/audit-log', label: 'Audit Log', icon: Icons.AuditLog, adminOnly: true },
+      { to: '/archive', label: 'Archive', icon: Icons.Archive, adminOnly: true }
     ]
   },
   {
     title: 'System',
     roles: ['admin', 'secretary', 'treasurer'],
     items: [
-      { to: '/settings', label: 'Settings', icon: Icons.Settings, roles: ['admin', 'secretary', 'treasurer'] },
+      { to: '/settings', label: 'Settings', icon: Icons.Settings, adminOnly: true },
+      { to: '/users', label: 'User Accounts', icon: Icons.Users, adminOnly: true },
       { to: '/about', label: 'About IVVHOA', icon: Icons.About }
     ]
   }
@@ -177,17 +177,17 @@ const NAV_SECTIONS = [
 function getBreadcrumbTitle(pathname) {
   if (pathname === '/dashboard') return 'Executive Dashboard';
   if (pathname.startsWith('/members')) return 'Member Directory & Profiles';
-  if (/^\/live$|^\/sessions\/[^/]+\/live$/.test(pathname)) return 'Live Attendance';
+  if (pathname === '/live') return 'Live Attendance';
   if (pathname.startsWith('/qr-viewer')) return 'Live QR Attendance Scanner';
   if (pathname.startsWith('/sessions')) return 'Event Management';
   if (pathname.startsWith('/penalties')) return 'Penalty Engine & Fee Collections';
-  if (pathname.startsWith('/contributions')) return 'Contribution Fund';
   if (pathname.startsWith('/calendar')) return 'Event Calendar';
   if (pathname.startsWith('/analytics')) return 'Analytics & Trends';
   if (pathname.startsWith('/reports')) return 'System Reports & Exports';
   if (pathname.startsWith('/audit-log')) return 'System Audit Trail';
   if (pathname.startsWith('/archive')) return 'Historical Records Archive';
   if (pathname.startsWith('/settings')) return 'System Settings & Config';
+  if (pathname.startsWith('/users')) return 'User Accounts & Access';
   if (pathname.startsWith('/about')) return 'About IVVHOA AttendTrack';
   return 'IVVHOA Management System';
 }
@@ -391,9 +391,7 @@ export default function AdminLayout() {
                 )}
                 {visibleItems.map(item => {
                   const Icon = item.icon;
-                  const isActive = item.matchPattern
-                    ? item.matchPattern.test(location.pathname)
-                    : (location.pathname === item.to || (item.to !== '/dashboard' && location.pathname.startsWith(item.to)));
+                  const isActive = location.pathname === item.to || (item.to !== '/dashboard' && location.pathname.startsWith(item.to));
 
                   return (
                     <NavLink
@@ -503,10 +501,6 @@ export default function AdminLayout() {
 
             <div style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
 
-            <LiveClock />
-
-            <div style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
-
             {/* User Session Badge */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{
@@ -522,12 +516,12 @@ export default function AdminLayout() {
                 fontSize: 14,
                 boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
               }}>
-                {(user?.email?.[0] || 'A').toUpperCase()}
+                {((user?.fullName || user?.username || user?.email)?.[0] || 'A').toUpperCase()}
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column' }} className="user-text-info">
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ivgva-navy)' }}>
-                  {user?.email?.split('@')[0]}
+                  {user?.fullName || user?.username || user?.email?.split('@')[0]}
                 </span>
                 <span style={{ fontSize: 11, color: 'var(--ivgva-purple)', fontWeight: 700, textTransform: 'capitalize' }}>
                   {user?.role}

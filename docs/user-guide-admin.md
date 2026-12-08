@@ -38,7 +38,7 @@ The Secretary (or any device) scans or manually enters QR values on the **Live A
 - **Calendar**: schedule upcoming meetings and events members can see in their portal.
 - **Analytics**: monthly/yearly attendance rate charts and penalty totals.
 - **Reports**: download attendance or penalty data as CSV.
-- **Archive**: report file vault where every Reports download is auto-saved with Download and Delete.
+- **Archive**: move old closed sessions off the active dashboard. Auto-archive runs after the number of days set in `ARCHIVE_AFTER_DAYS`.
 - **Certificates**: generate a PDF attendance certificate for any member.
 - **Audit Log**: every action ever performed in the system, with timestamp and user.
 - **Settings**: explains which `.env` variables control each rule.

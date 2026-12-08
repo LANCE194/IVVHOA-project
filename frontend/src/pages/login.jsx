@@ -1,16 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
+import { useAuth, homePathFor } from '../context/AuthContext.jsx';
+import { api } from '../api/client.js';
 import logo from '../assets/village-removebg-preview.png';
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, notice, portal } = useAuth();
+  const [notReady, setNotReady] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(''); // username or email
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+
+  // Brand-new installation with no accounts yet → first-run setup.
+  useEffect(() => {
+    api.setupStatus()
+      .then((s) => {
+        if (s.needsSetup || s.waitingForSync) navigate('/setup', { replace: true });
+        setNotReady(!!s.portalNotReady);
+      })
+      .catch(() => {});
+  }, [navigate]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -21,10 +33,10 @@ export default function Login() {
       // If ProtectedRoute redirected them here, send them back where they
       // were headed. Otherwise fall back to a role-based default.
       const from = location.state?.from?.pathname;
-      if (from) {
-        navigate(from, { replace: true });
+      if (user.mustChangePassword) {
+        navigate('/change-password', { replace: true });
       } else {
-        navigate('/dashboard', { replace: true });
+        navigate(from || homePathFor(user), { replace: true });
       }
     } catch (err) {
       setError(err.message);
@@ -53,20 +65,34 @@ export default function Login() {
       {/* Right Form Section */}
       <div className="auth-right-form">
         <div className="auth-form-card">
-          <span className="auth-form-category">LOGIN</span>
+          <span className="auth-form-category">
+            {portal === 'members' ? 'MEMBER PORTAL' : portal === 'officers' ? 'OFFICER PORTAL' : 'LOGIN'}
+          </span>
           <h2 className="auth-form-title">Welcome back!</h2>
+          {portal === 'members' && (
+            <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -6, marginBottom: 16 }}>
+              Sign in with the username on the slip from the HOA office to see your attendance, penalties, payments and QR pass.
+            </p>
+          )}
+          {notReady && (
+            <p style={{ fontSize: 13, color: 'var(--ivgva-red)', marginTop: 0, marginBottom: 16 }}>
+              The member portal isn't connected to the association's records yet. Please try again later.
+            </p>
+          )}
 
           <form onSubmit={handleSubmit}>
             <div className="auth-field-group">
-              <label className="auth-field-label">USERNAME</label>
+              <label className="auth-field-label">USERNAME OR EMAIL</label>
               <input
                 className="input"
-                type="email"
+                type="text"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your username"
+                placeholder={portal === 'officers' ? 'Email or username' : 'e.g. juan.delacruz'}
                 required
-                autoComplete="email"
+                autoComplete="username"
               />
             </div>
 
@@ -82,6 +108,10 @@ export default function Login() {
                 autoComplete="current-password"
               />
             </div>
+
+            {notice && !error && (
+              <p style={{ color: 'var(--ivgva-muted)', fontSize: 13, marginTop: -4, marginBottom: 16 }}>{notice}</p>
+            )}
 
             {error && (
               <p style={{ color: 'var(--ivgva-red)', fontSize: 13, marginTop: -4, marginBottom: 16 }}>

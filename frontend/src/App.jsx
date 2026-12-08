@@ -1,80 +1,78 @@
-import React from 'react';
-import { BrowserRouter, HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-
-// Electron loads via file://, which BrowserRouter can't handle for
-// client-side routes. Use HashRouter when running inside Electron,
-// BrowserRouter everywhere else (normal web deploy).
-const Router = window.electronAPI ? HashRouter : BrowserRouter;
-import { useEffect } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth, homePathFor } from './context/AuthContext.jsx';
+import IdleLogout from './components/IdleLogout.jsx';
 import { initFontSize } from './fontSize.js';
 import { api } from './api/client.js';
-import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './router/ProtectedRoute.jsx';
 import AdminLayout from './layout/AdminLayout.jsx';
-
-// Public pages
+import MemberLayout from './layout/MemberLayout.jsx';
 import Login from './pages/login.jsx';
-import ForgotPassword from './pages/forgot-password.jsx';
-import ResetPassword from './pages/reset-password.jsx';
-import logo from './assets/village-removebg-preview.png';
 
-// Admin / Secretary pages
-import Dashboard from './pages/dashboard.jsx';
-import TreasurerDashboard from './pages/TreasurerDashboard.jsx';
-import SessionCreate from './pages/session-create.jsx';
-import SessionManageList from './pages/session-manage-list.jsx';
-import SessionManage from './pages/session-manage.jsx';
-import AttendanceLive from './pages/attendance-live.jsx';
-import AttendanceLiveLauncher from './pages/attendance-live-launcher.jsx';
-import MembersList from './pages/members-list.jsx';
-import MemberManage from './pages/member-manage.jsx';
-import MemberProfile from './pages/member-profile.jsx';
-import QrViewer from './pages/qr-viewer.jsx';
-import Penalties from './pages/penalties.jsx';
-import Contributions from './pages/contributions.jsx';
-import Reports from './pages/reports.jsx';
-import Analytics from './pages/analytics.jsx';
-import Calendar from './pages/calendar.jsx';
-import AuditLog from './pages/audit-log.jsx';
-import Archive from './pages/archive.jsx';
-import Settings from './pages/settings.jsx';
-import About from './pages/about.jsx';
+// The desktop app and the website are both served over http(s) by the
+// backend, so normal URLs work everywhere.
+const Router = BrowserRouter;
 
+// Pages load on demand so the first screen appears quickly.
+const Setup = lazy(() => import('./pages/setup.jsx'));
+const ChangePassword = lazy(() => import('./pages/change-password.jsx'));
+const ForgotPassword = lazy(() => import('./pages/forgot-password.jsx'));
+const ResetPassword = lazy(() => import('./pages/reset-password.jsx'));
 
-// Full-screen branded loading indicator shown while auth initializes
-function LoadingScreen() {
-  return (
-    <div className="loading-overlay">
-      <img src={logo} alt="IVVHOA" className="loading-logo" />
-      <div className="loading-title">IVVHOA AttendTrack</div>
-      <div className="loading-spinner" />
-    </div>
-  );
-}
+const Dashboard = lazy(() => import('./pages/dashboard.jsx'));
+const SessionCreate = lazy(() => import('./pages/session-create.jsx'));
+const SessionManageList = lazy(() => import('./pages/session-manage-list.jsx'));
+const SessionManage = lazy(() => import('./pages/session-manage.jsx'));
+const AttendanceLive = lazy(() => import('./pages/attendance-live.jsx'));
+const AttendanceLiveLauncher = lazy(() => import('./pages/attendance-live-launcher.jsx'));
+const MembersList = lazy(() => import('./pages/members-list.jsx'));
+const MemberManage = lazy(() => import('./pages/member-manage.jsx'));
+const MemberProfile = lazy(() => import('./pages/member-profile.jsx'));
+const QrViewer = lazy(() => import('./pages/qr-viewer.jsx'));
+const Penalties = lazy(() => import('./pages/penalties.jsx'));
+const Reports = lazy(() => import('./pages/reports.jsx'));
+const Analytics = lazy(() => import('./pages/analytics.jsx'));
+const Calendar = lazy(() => import('./pages/calendar.jsx'));
+const AuditLog = lazy(() => import('./pages/audit-log.jsx'));
+const Archive = lazy(() => import('./pages/archive.jsx'));
+const Settings = lazy(() => import('./pages/settings.jsx'));
+const Users = lazy(() => import('./pages/users.jsx'));
+const About = lazy(() => import('./pages/about.jsx'));
 
-// If someone who's already logged in hits /login, bounce them onward
-// instead of showing the form again.
+const MyAttendance = lazy(() => import('./pages/member-portal/my-attendance.jsx'));
+const MyPenalties = lazy(() => import('./pages/member-portal/my-penalties.jsx'));
+const MyQr = lazy(() => import('./pages/member-portal/my-qr.jsx'));
+const MyCalendar = lazy(() => import('./pages/member-portal/my-calendar.jsx'));
+const MyPayments = lazy(() => import('./pages/member-portal/my-payments.jsx'));
+
+const Loading = () => <div style={{ padding: 24 }}>Loading…</div>;
+
+// Already signed in? Skip the login form.
 function LoginRoute() {
   const { user, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <LoadingScreen />;
+  if (loading) return <Loading />;
   if (user) {
-    const dest = location.state?.from?.pathname
-      ?? '/dashboard';
-    return <Navigate to={dest} replace />;
+    if (user.mustChangePassword) return <Navigate to="/change-password" replace />;
+    return <Navigate to={location.state?.from?.pathname ?? homePathFor(user)} replace />;
   }
   return <Login />;
 }
 
-// Dashboard wrapper that renders the appropriate dashboard based on user role
-function DashboardRoute() {
-  const { user } = useAuth();
-  if (user?.role === 'treasurer') {
-    return <TreasurerDashboard />;
-  }
-  return <Dashboard />;
+function ChangePasswordRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading />;
+  if (!user) return <Navigate to="/login" replace />;
+  return <ChangePassword />;
 }
+
+function RootRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading />;
+  return <Navigate to={homePathFor(user)} replace />;
+}
+
+const officer = (roles, el) => <ProtectedRoute roles={roles}>{el}</ProtectedRoute>;
 
 export default function App() {
   useEffect(() => {
@@ -84,45 +82,53 @@ export default function App() {
   return (
     <Router>
       <AuthProvider>
-        <Routes>
-          {/* Public */}
-          <Route path="/login" element={<LoginRoute />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
+        <IdleLogout />
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            {/* Public */}
+            <Route path="/" element={<RootRedirect />} />
+            <Route path="/login" element={<LoginRoute />} />
+            <Route path="/setup" element={<Setup />} />
+            <Route path="/change-password" element={<ChangePasswordRoute />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
-          {/* Admin + Secretary + Treasurer Hub (Collapsible Sidebar + Top Breadcrumb Bar) */}
-          <Route
-            element={
-              <ProtectedRoute roles={['admin', 'secretary', 'treasurer']}>
-                <AdminLayout />
-              </ProtectedRoute>
-            }
-          >
-            <Route path="/dashboard" element={<DashboardRoute />} />
-            <Route path="/sessions" element={<SessionManageList />} />
-            <Route path="/live" element={<ProtectedRoute roles={['admin', 'secretary']}><AttendanceLiveLauncher /></ProtectedRoute>} />
-            <Route path="/sessions/create" element={<ProtectedRoute roles={['admin', 'secretary']}><SessionCreate /></ProtectedRoute>} />
-            <Route path="/sessions/:id/manage" element={<ProtectedRoute roles={['admin', 'secretary']}><SessionManage /></ProtectedRoute>} />
-            <Route path="/sessions/:id/live" element={<ProtectedRoute roles={['admin', 'secretary']}><AttendanceLive /></ProtectedRoute>} />
-            <Route path="/members" element={<MembersList />} />
-            <Route path="/members/new" element={<ProtectedRoute roles={['admin']}><MemberManage /></ProtectedRoute>} />
-            <Route path="/members/:id/edit" element={<ProtectedRoute roles={['admin']}><MemberManage /></ProtectedRoute>} />
-            <Route path="/members/:id/profile" element={<MemberProfile />} />
-            <Route path="/qr-viewer" element={<ProtectedRoute roles={['admin', 'secretary']}><QrViewer /></ProtectedRoute>} />
-            <Route path="/penalties" element={<ProtectedRoute roles={['admin', 'treasurer', 'secretary']}><Penalties /></ProtectedRoute>} />
-            <Route path="/contributions" element={<ProtectedRoute roles={['admin', 'treasurer', 'secretary']}><Contributions /></ProtectedRoute>} />
-            <Route path="/reports" element={<ProtectedRoute roles={['admin', 'treasurer', 'secretary']}><Reports /></ProtectedRoute>} />
-            <Route path="/analytics" element={<ProtectedRoute roles={['admin', 'treasurer', 'secretary']}><Analytics /></ProtectedRoute>} />
-            <Route path="/calendar" element={<ProtectedRoute roles={['admin', 'secretary']}><Calendar /></ProtectedRoute>} />
-            <Route path="/audit-log" element={<ProtectedRoute roles={['admin', 'secretary']}><AuditLog /></ProtectedRoute>} />
-            <Route path="/archive" element={<ProtectedRoute roles={['admin', 'secretary', 'treasurer']}><Archive /></ProtectedRoute>} />
-            <Route path="/settings" element={<ProtectedRoute roles={['admin', 'secretary', 'treasurer']}><Settings /></ProtectedRoute>} />
-            <Route path="/about" element={<About />} />
-          </Route>
+            {/* Officers: admin (president), secretary, treasurer */}
+            <Route element={<ProtectedRoute roles={['admin', 'secretary', 'treasurer']}><AdminLayout /></ProtectedRoute>}>
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/sessions" element={<SessionManageList />} />
+              <Route path="/live" element={officer(['admin', 'secretary'], <AttendanceLiveLauncher />)} />
+              <Route path="/sessions/create" element={officer(['admin'], <SessionCreate />)} />
+              <Route path="/sessions/:id/manage" element={officer(['admin', 'secretary'], <SessionManage />)} />
+              <Route path="/sessions/:id/live" element={officer(['admin', 'secretary'], <AttendanceLive />)} />
+              <Route path="/members" element={<MembersList />} />
+              <Route path="/members/new" element={officer(['admin'], <MemberManage />)} />
+              <Route path="/members/:id/edit" element={officer(['admin'], <MemberManage />)} />
+              <Route path="/members/:id/profile" element={<MemberProfile />} />
+              <Route path="/qr-viewer" element={officer(['admin', 'secretary'], <QrViewer />)} />
+              <Route path="/penalties" element={officer(['admin', 'treasurer'], <Penalties />)} />
+              <Route path="/reports" element={officer(['admin', 'treasurer'], <Reports />)} />
+              <Route path="/analytics" element={officer(['admin', 'treasurer'], <Analytics />)} />
+              <Route path="/calendar" element={officer(['admin', 'secretary'], <Calendar />)} />
+              <Route path="/audit-log" element={officer(['admin'], <AuditLog />)} />
+              <Route path="/archive" element={officer(['admin'], <Archive />)} />
+              <Route path="/settings" element={officer(['admin'], <Settings />)} />
+              <Route path="/users" element={officer(['admin'], <Users />)} />
+              <Route path="/about" element={<About />} />
+            </Route>
 
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
+            {/* Member portal */}
+            <Route element={<ProtectedRoute roles={['member']}><MemberLayout /></ProtectedRoute>}>
+              <Route path="/my-attendance" element={<MyAttendance />} />
+              <Route path="/my-penalties" element={<MyPenalties />} />
+              <Route path="/my-qr" element={<MyQr />} />
+              <Route path="/my-calendar" element={<MyCalendar />} />
+              <Route path="/my-payments" element={<MyPayments />} />
+            </Route>
+
+            <Route path="*" element={<RootRedirect />} />
+          </Routes>
+        </Suspense>
       </AuthProvider>
     </Router>
   );

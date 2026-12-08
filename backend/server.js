@@ -1,74 +1,61 @@
-import express from 'express';
-import cors from 'cors';
 import { appConfig } from './config/app.config.js';
-import { runMigrations } from './database/db.js';
-import { seedDefaultAccounts, seedMembers } from './database/seed.js';
+import { db, runMigrations } from './database/db.js';
+import { tursoSync } from './database/sync/tursoSync.js';
+import { startJanitor, stopJanitor } from './services/janitor.js';
+import { createApp } from './app.js';
 
-import authRoutes from './routes/auth.js';
-import passwordRoutes from './routes/password.js';
-import sessionsRoutes from './routes/sessions.js';
-import attendanceRoutes from './routes/attendance.js';
-import membersRoutes from './routes/members.js';
-import qrcodesRoutes from './routes/qrcodes.js';
-import qrDeliveryRoutes from './routes/qr-delivery.js';
-import paymentsRoutes from './routes/payments.js';
-import reportsRoutes from './routes/reports.js';
-import analyticsRoutes from './routes/analytics.js';
-import calendarRoutes from './routes/calendar.js';
-import archiveRoutes from './routes/archive.js';
-import notificationsRoutes from './routes/notifications.js';
-import backupRoutes from './routes/backup.js';
-import auditRoutes from './routes/audit.js';
-import settingsRoutes from './routes/settings.js';
-import contributionsRoutes from './routes/contributions.js';
-import contributionPurposesRoutes from './routes/contribution-purposes.js';
-import treasurerDashboardRoutes from './routes/treasurer-dashboard.js';
-import { scheduler } from './services/scheduler.js';
+// 1. Local database schema (tracked migrations, run once each).
+const applied = runMigrations();
+if (applied.length) console.log(`[db] applied migrations: ${applied.join(', ')}`);
 
-runMigrations();
-seedDefaultAccounts();
-seedMembers();
+// 2. Turso replication: install capture triggers, then connect (if configured)
+//    and wait briefly for the first sync so a fresh server has real data.
+tursoSync.init();
+const sync = await tursoSync.start();
+console.log(sync.enabled
+  ? `[sync] Turso replication ${sync.bootstrapped ? 'active' : 'starting (offline or still connecting)'}`
+  : '[sync] Turso not configured — running local-only (configure in Settings → Cloud Sync)');
 
-const app = express();
-app.use(cors({ exposedHeaders: ['Content-Disposition'] }));
-app.use(express.json());
+// 3. Temporary-data housekeeping + daily local backups.
+startJanitor();
 
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: appConfig.name });
+// 4. HTTP server (API + web app).
+const app = createApp();
+const server = app.listen(appConfig.port, appConfig.host, () => {
+  const shownHost = appConfig.host === '0.0.0.0' ? 'localhost' : appConfig.host;
+  console.log(`${appConfig.name} running on http://${shownHost}:${appConfig.port}`);
 });
 
-app.use('/api/auth', authRoutes);
-app.use('/api/password', passwordRoutes);
-app.use('/api/sessions', sessionsRoutes);
-app.use('/api/attendance', attendanceRoutes);
-app.use('/api/members', membersRoutes);
-app.use('/api/qrcodes', qrcodesRoutes);
-app.use('/api/qr-delivery', qrDeliveryRoutes);
-app.use('/api/payments', paymentsRoutes);
-app.use('/api/reports', reportsRoutes);
-app.use('/api/analytics', analyticsRoutes);
-app.use('/api/calendar', calendarRoutes);
-app.use('/api/archive', archiveRoutes);
-app.use('/api/notifications', notificationsRoutes);
-app.use('/api/backup', backupRoutes);
-app.use('/api/audit', auditRoutes);
-app.use('/api/settings', settingsRoutes);
-app.use('/api/contributions', contributionsRoutes);
-app.use('/api/contribution-purposes', contributionPurposesRoutes);
-app.use('/api/treasurer-dashboard', treasurerDashboardRoutes);
-
-app.use((req, res) => {
-  res.status(404).json({ error: 'Not found.' });
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`Port ${appConfig.port} is already in use. Set PORT to a free port.`);
+  } else {
+    console.error(err);
+  }
+  process.exit(1);
 });
 
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).json({ error: 'Internal server error.' });
-});
-
-const PORT = process.env.PORT || appConfig.port;
-
-app.listen(PORT, () => {
-  console.log(`${appConfig.name} backend running on http://localhost:${PORT}`);
-  scheduler.start();
+// Graceful shutdown: flush pending changes to Turso, close the database.
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] ${signal} received, shutting down…`);
+  stopJanitor();
+  server.close();
+  try {
+    if (tursoSync.isConfigured()) {
+      await Promise.race([tursoSync.sync().catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+    }
+  } finally {
+    tursoSync.disconnect();
+    db.close();
+    process.exit(0);
+  }
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+// Electron asks the backend to stop via IPC message (signals are unreliable on Windows).
+process.on('message', (msg) => {
+  if (msg === 'shutdown') shutdown('ipc');
 });

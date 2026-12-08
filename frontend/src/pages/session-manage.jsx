@@ -21,12 +21,6 @@ export default function SessionManage() {
 
   useEffect(() => {
     load();
-    const interval = setInterval(load, 30_000);
-    window.addEventListener('focus', load);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('focus', load);
-    };
   }, [id]);
 
   async function handleOpen() {

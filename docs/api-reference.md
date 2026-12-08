@@ -81,13 +81,13 @@ Role badges: **A** = Admin only · **AS** = Admin + Secretary · **M** = Member 
 | GET | /reports/attendance | A | Attendance report (`?format=csv` to download) |
 | GET | /reports/penalties | A | Penalty report (`?format=csv` to download) |
 
-## Archive (report file vault)
+## Archive
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| GET | /archive/files | A | List archived report files |
-| POST | /archive/files | A | Import a report file |
-| GET | /archive/files/:id/download | A | Download an archived file |
-| DELETE | /archive/files/:id | A | Delete an archived file |
+| GET | /archive | A | List archived sessions |
+| POST | /archive/:sessionId | A | Archive a closed session |
+| POST | /archive/:sessionId/restore | A | Restore to active view |
+| POST | /archive/run-auto | A | Auto-archive old closed sessions |
 
 ## Certificates
 | Method | Path | Role | Description |
@@ -127,3 +127,41 @@ Role badges: **A** = Admin only · **AS** = Admin + Secretary · **M** = Member 
 | GET | /me/qr | M | Own active QR code |
 | GET | /me/calendar | M | Upcoming events |
 | GET | /me/profile | M | Own member record |
+
+---
+
+## Added in 1.1 (2026-12-08)
+
+| Method & path | Who | Purpose |
+|---|---|---|
+| `GET /api/setup/status` | public | `{ needsSetup, waitingForSync }` — true only on an installation with no accounts |
+| `POST /api/setup` | public, once | `{ fullName, email, password }` → creates the first admin, returns `{ token, user }` |
+| `POST /api/auth/change-password` | signed in | `{ currentPassword, newPassword }` → new token. Accounts flagged `mustChangePassword` get `403 PASSWORD_CHANGE_REQUIRED` on every other route until they do this |
+| `GET /api/users` | admin | List login accounts (never includes password hashes) |
+| `POST /api/users` | admin | `{ email, password, role, memberId?, fullName? }` — member logins must link a member record |
+| `PUT /api/users/:id` | admin | `{ email?, role?, memberId?, fullName?, isActive? }` — the last active admin can't be removed |
+| `POST /api/users/:id/reset-password` | admin | `{ newPassword }` (user must change it at next login) |
+| `POST /api/users/:id/unlock` | admin | Clear a failed-login lockout |
+| `GET /api/sync/status` | admin | Turso replication status |
+| `POST /api/sync/now` | admin | Push + pull immediately |
+| `PUT /api/sync/config` / `DELETE /api/sync/config` | admin | Connect (`{ url, authToken }`, tested before saving) / disconnect this device |
+| `GET/PUT/DELETE /api/temp/drafts/:key` | signed in | Per-user temporary drafts (`{ value }`), expire after 7 days, never synced |
+| `GET /api/temp/stats`, `POST /api/temp/cleanup` | admin | Temporary-data overview / run cleanup now |
+| `POST /api/backup/sync` | admin, secretary | Replay QR scans queued offline: `{ scans: [{ sessionId, qrValue, type, clientTimestamp }] }` |
+
+| `GET /api/members/import/template` | admin | CSV template for the member import |
+| `POST /api/members/import[?dryRun=true]` | admin | multipart `file` (CSV/XLSX). Dry run returns the per-row plan (`create`/`skip`/`error`); otherwise imports and returns counts |
+| `GET /api/notifications/status` | admin | `{ email, sms }` — whether each channel is configured |
+| `POST /api/notifications/test-email` / `test-sms` | admin | `{ to }` — send a test message |
+| `POST /api/qr-delivery/all` | admin | Email every active member with an email address their QR pass → `{ eligible, sent, failures }` |
+
+| `POST /api/auth/login` | public | `{ login, password }` — `login` is a username or an email (`email` still accepted) |
+| `POST /api/users/member-logins` | admin | `{ memberIds?: [] \| "all" }` → `{ created: [{ name, username, password, … }] }` — temporary passwords returned once |
+| `POST /api/backup/import-database` | admin | multipart `database` (.db from an older version) → per-table import report; safety backup first |
+
+Users now have an optional `username`; `email` is optional when a username is set. Member accounts created without
+either get a username generated from the member's name.
+
+Changed: `GET /api/backup/list` now returns `{ backups: [{ name, size, createdAt }], folder }`;
+`/api/backup/export` and `/import` include only permanent data tables; `GET /api/settings` omits
+SMTP/SMS credentials for non-admins and is readable by treasurers.

@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
-import { useAuth } from '../context/AuthContext.jsx';
-import { isAdmin } from '../utils/permissions.js';
 import { filterMembersByQuery } from '../utils/memberList.js';
 import { mapMemberToForm, mapMemberFormToApiPayload } from '../utils/memberForm.js';
 import PaginationBar from '../components/PaginationBar.jsx';
@@ -10,12 +8,12 @@ import DeleteConfirmationModal from '../components/DeleteConfirmationModal.jsx';
 import AddMemberModal from '../components/AddMemberModal.jsx';
 import QrViewModal from '../components/QrViewModal.jsx';
 import MemberProfileModal from '../components/MemberProfileModal.jsx';
+import ImportMembersModal from '../components/ImportMembersModal.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 
 const PAGE_SIZE = 10;
 
 export default function MembersList() {
-  const { user } = useAuth();
-  const admin = isAdmin(user);
   const [members, setMembers] = useState([]);
   const [error, setError] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -32,6 +30,31 @@ export default function MembersList() {
   const [viewProfileId, setViewProfileId] = useState(null);
   const [editingMember, setEditingMember] = useState(null);
   const [query, setQuery] = useState('');
+  const [showImport, setShowImport] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [emailingQr, setEmailingQr] = useState(false);
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+
+  async function handleEmailAllQr() {
+    const withEmail = members.filter((m) => m.status === 'active' && m.email).length;
+    if (!withEmail) {
+      setNotice('No active members have an email address on file.');
+      return;
+    }
+    if (!window.confirm(`Email QR passes to ${withEmail} member(s) with an email address?`)) return;
+    setEmailingQr(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const r = await api.emailAllQr();
+      setNotice(`Sent ${r.sent} of ${r.eligible} QR pass email(s).${r.failures.length ? ` ${r.failures[0].reason}` : ''}`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setEmailingQr(false);
+    }
+  }
 
   async function load() {
     try {
@@ -179,7 +202,7 @@ export default function MembersList() {
               {loadingAll ? 'Loading…' : 'Print All QR Codes'}
             </button>
           )}
-          {admin && members.length > 0 && (
+          {members.length > 0 && (
             <button
               className="btn-outline"
               style={{ color: 'var(--ivgva-red)', borderColor: 'var(--ivgva-red)' }}
@@ -189,13 +212,29 @@ export default function MembersList() {
               {deletingAll ? 'Deleting all…' : `Delete All Members (${members.length})`}
             </button>
           )}
-          {admin && (
-            <button className="btn" onClick={() => setShowAddMember(true)}>
-              + Add Member
+          {isAdmin && members.length > 0 && (
+            <button className="btn-outline" onClick={handleEmailAllQr} disabled={emailingQr}>
+              {emailingQr ? 'Sending…' : 'Email QR Passes'}
             </button>
           )}
+          {isAdmin && (
+            <button className="btn-outline" onClick={() => setShowImport(true)}>
+              Import from Excel/CSV
+            </button>
+          )}
+          <button className="btn" onClick={() => setShowAddMember(true)}>
+            + Add Member
+          </button>
         </div>
       </div>
+
+      {notice && <p style={{ fontSize: 13, color: 'var(--ivgva-success)' }}>{notice}</p>}
+
+      <ImportMembersModal
+        isOpen={showImport}
+        onClose={() => setShowImport(false)}
+        onImported={() => { setCurrentPage(1); load(); }}
+      />
 
       <AddMemberModal
         isOpen={showAddMember}
@@ -281,21 +320,17 @@ export default function MembersList() {
                     <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => setViewProfileId(m.id)}>
                       View Profile
                     </button>
-                    {admin && (
-                      <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => setEditingMember(m)}>
-                        Edit
-                      </button>
-                    )}
-                    {admin && (
-                      <button
-                        className="btn-outline"
-                        style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0, color: 'var(--ivgva-red)', borderColor: 'var(--ivgva-red)' }}
-                        onClick={() => setDeletingId(m.id)}
-                        disabled={deletingId === m.id}
-                      >
-                        {deletingId === m.id ? 'Deleting…' : 'Delete'}
-                      </button>
-                    )}
+                    <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => setEditingMember(m)}>
+                      Edit
+                    </button>
+                    <button
+                      className="btn-outline"
+                      style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0, color: 'var(--ivgva-red)', borderColor: 'var(--ivgva-red)' }}
+                      onClick={() => setDeletingId(m.id)}
+                      disabled={deletingId === m.id}
+                    >
+                      {deletingId === m.id ? 'Deleting…' : 'Delete'}
+                    </button>
                     <DeleteConfirmationModal
                       isOpen={deletingId === m.id}
                       onClose={() => setDeletingId(null)}

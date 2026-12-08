@@ -1,8 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
-import { useAuth } from '../context/AuthContext.jsx';
-import { isAdmin } from '../utils/permissions.js';
+import { queueScan, pendingScans, flushScans } from '../utils/offlineScans.js';
 import SessionHeader from '../components/SessionHeader.jsx';
 import QRScanner from '../components/QRScanner.jsx';
 import AttendanceRow from '../components/AttendanceRow.jsx';
@@ -151,13 +150,12 @@ const FEEDBACK_STYLES = {
   present: { bg: 'var(--ivgva-green-dark, #15803d)', label: 'PRESENT' },
   late: { bg: 'var(--ivgva-orange, #d97706)', label: 'LATE' },
   error: { bg: 'var(--ivgva-red, #dc2626)', label: null },
-  'checked-out': { bg: 'var(--ivgva-green-dark, #15803d)', label: null }
+  'checked-out': { bg: 'var(--ivgva-green-dark, #15803d)', label: null },
+  queued: { bg: 'var(--ivgva-blue, #177FE1)', label: 'SAVED OFFLINE' }
 };
 
 export default function AttendanceLive() {
   const { id } = useParams();
-  const { user } = useAuth();
-  const admin = isAdmin(user);
   const [session, setSession] = useState(null);
   const [records, setRecords] = useState([]);
   const [mode, setMode] = useState('check-in'); // 'check-in' | 'check-out'
@@ -170,11 +168,31 @@ export default function AttendanceLive() {
   // Tracked in a ref, not state — this is purely for debouncing repeat scan
   // frames and doesn't need to trigger a re-render.
   const lastScannedRef = useRef(null);
+  const [offlineCount, setOfflineCount] = useState(() => pendingScans(id).length);
+  const [connectionLost, setConnectionLost] = useState(false);
 
   const loadAll = useCallback(async () => {
-    const [s, a] = await Promise.all([api.getSession(id), api.liveAttendance(id)]);
-    setSession(s.session);
-    setRecords(a.attendance);
+    try {
+      // Replay scans queued while the server was unreachable, first.
+      if (pendingScans().length) {
+        const { sent, failed } = await flushScans(api);
+        setOfflineCount(pendingScans(id).length);
+        if (sent || failed.length) {
+          setFeedback({
+            kind: failed.length ? 'error' : 'checked-out',
+            text: `Synced ${sent} offline scan(s)${failed.length ? `, ${failed.length} rejected: ${failed[0].error}` : ''}`,
+            statusLabel: null
+          });
+          setTimeout(() => setFeedback(null), 5000);
+        }
+      }
+      const [s, a] = await Promise.all([api.getSession(id), api.liveAttendance(id)]);
+      setSession(s.session);
+      setRecords(a.attendance);
+      setConnectionLost(false);
+    } catch (err) {
+      if (err.status === 0) setConnectionLost(true);
+    }
   }, [id]);
 
   useEffect(() => {
@@ -215,7 +233,15 @@ export default function AttendanceLive() {
       }
       await loadAll();
     } catch (err) {
-      setFeedback({ kind: 'error', text: err.message, statusLabel: null });
+      if (err.status === 0) {
+        // Server unreachable: keep the scan on this device and sync later.
+        queueScan({ sessionId: id, qrValue, type: mode });
+        setOfflineCount(pendingScans(id).length);
+        setConnectionLost(true);
+        setFeedback({ kind: 'queued', text: 'No connection — scan saved on this device', statusLabel: FEEDBACK_STYLES.queued.label });
+      } else {
+        setFeedback({ kind: 'error', text: err.message, statusLabel: null });
+      }
     }
     setTimeout(() => setFeedback(null), 3500);
   }, [id, mode, loadAll]);
@@ -274,6 +300,15 @@ export default function AttendanceLive() {
     <div style={{ padding: 24, maxWidth: 1000, margin: '0 auto' }}>
       <h1>Live Attendance</h1>
       <SessionHeader session={session} />
+
+      {(connectionLost || offlineCount > 0) && (
+        <div className="card" style={{ borderLeft: '4px solid var(--ivgva-blue)', marginBottom: 12, fontSize: 14 }}>
+          {connectionLost ? 'Connection to the server lost. ' : ''}
+          {offlineCount > 0
+            ? `${offlineCount} scan(s) saved on this device will upload automatically when the connection returns.`
+            : 'Scans will be saved on this device until it reconnects.'}
+        </div>
+      )}
 
       {session.status !== 'open' && (
         <p style={{ color: 'var(--ivgva-red)' }}>This event is not open — scanning is disabled.</p>
@@ -334,6 +369,7 @@ export default function AttendanceLive() {
               <col style={{ width: 110 }} />
               <col style={{ width: 110 }} />
               <col style={{ width: 90 }} />
+              <col style={{ width: 130 }} />
             </colgroup>
             <thead>
               <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--ivgva-border)' }}>
@@ -342,6 +378,7 @@ export default function AttendanceLive() {
                 <th style={{ padding: '12px 14px' }}>In</th>
                 <th style={{ padding: '12px 14px' }}>Out</th>
                 <th style={{ padding: '12px 14px' }}>Status</th>
+                <th style={{ padding: '12px 14px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -349,10 +386,12 @@ export default function AttendanceLive() {
                 <AttendanceRow
                   key={r.id}
                   record={r}
+                  onEdit={() => setEditingRecord(r)}
+                  onUndo={() => handleUndo(r)}
                 />
               ))}
               {records.length === 0 && (
-                <tr><td colSpan={5} style={{ padding: 16, color: 'var(--ivgva-muted)' }}>No check-ins yet.</td></tr>
+                <tr><td colSpan={6} style={{ padding: 16, color: 'var(--ivgva-muted)' }}>No check-ins yet.</td></tr>
               )}
             </tbody>
           </table>

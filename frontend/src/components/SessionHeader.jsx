@@ -13,7 +13,7 @@ export default function SessionHeader({ session }) {
       <div>
         <h2 style={{ margin: 0 }}>{session.name}</h2>
         <p style={{ margin: '4px 0 0', color: 'var(--ivgva-gray)', fontSize: 13, fontFamily: 'var(--font-body)' }}>
-          {new Date(session.scheduled_start).toLocaleDateString()}
+          {new Date(session.scheduled_start).toLocaleString()}
         </p>
       </div>
       <span

@@ -25,7 +25,7 @@ backend/database/*.db-wal
 .clinerules/context/*.db-shm
 .clinerules/context/*.db-wal
 
-# Runtime / generated data
+# Runtime / generated data (backups, temp uploads, generated JWT secret)
 backend/storage/
 
 # Logs & debug
@@ -40,4 +40,6 @@ Thumbs.db
 # Editor files
 .vscode/
 .idea/
-.devswarm-temp/
+
+# Electron portable runtime (large binary)
+runtime/

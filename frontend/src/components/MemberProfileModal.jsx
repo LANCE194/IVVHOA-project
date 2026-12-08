@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import MemberProfileContent from './MemberProfileContent.jsx';
 import { fetchMemberProfileData } from '../utils/memberProfile.js';
 
@@ -20,20 +20,7 @@ export default function MemberProfileModal({ isOpen, onClose, memberId }) {
   const [attendance, setAttendance] = useState([]);
   const [penalties, setPenalties] = useState([]);
   const [balance, setBalance] = useState(0);
-  const [contributions, setContributions] = useState([]);
   const [error, setError] = useState(null);
-  const panelRef = useRef(null);
-
-  const handleKeyDown = useCallback((e) => {
-    if (e.key === 'Escape') onClose();
-  }, [onClose]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    document.addEventListener('keydown', handleKeyDown);
-    if (panelRef.current) panelRef.current.focus();
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleKeyDown]);
 
   useEffect(() => {
     if (!isOpen || !memberId) return;
@@ -42,7 +29,6 @@ export default function MemberProfileModal({ isOpen, onClose, memberId }) {
     setAttendance([]);
     setPenalties([]);
     setBalance(0);
-    setContributions([]);
     setError(null);
     fetchMemberProfileData(memberId)
       .then((d) => {
@@ -51,7 +37,6 @@ export default function MemberProfileModal({ isOpen, onClose, memberId }) {
         setAttendance(d.attendance);
         setPenalties(d.penalties);
         setBalance(d.balance);
-        setContributions(d.contributions);
       })
       .catch((e) => {
         if (cancelled) return;
@@ -64,9 +49,6 @@ export default function MemberProfileModal({ isOpen, onClose, memberId }) {
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={member ? `${member.full_name} profile` : 'Member profile'}
       style={{
         position: 'fixed',
         inset: 0,
@@ -77,12 +59,11 @@ export default function MemberProfileModal({ isOpen, onClose, memberId }) {
         zIndex: 100
       }}
     >
-      <div ref={panelRef} tabIndex={-1} style={{ ...PANEL_STYLE, outline: 'none' }}>
+      <div style={PANEL_STYLE}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
           <h3 style={{ margin: 0, fontSize: 20 }}>{member ? member.full_name : 'Profile'}</h3>
           <button
             className="btn-outline"
-            aria-label="Close profile"
             style={{ padding: 6, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             onClick={onClose}
           >
@@ -103,7 +84,6 @@ export default function MemberProfileModal({ isOpen, onClose, memberId }) {
             attendance={attendance}
             penalties={penalties}
             balance={balance}
-            contributions={contributions}
           />
         )}
       </div>

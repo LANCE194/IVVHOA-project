@@ -10,27 +10,34 @@ router.use(authGuard);
 
 // Reading settings is allowed for any authenticated user (e.g. the member
 // portal applies the saved UI font size). Writing stays admin-only.
-router.get('/', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {
-  res.json({ settings: Settings.getAll() });
+const SECRET_KEYS = ['email_host', 'email_port', 'email_user', 'email_pass', 'email_from', 'email_secure', 'sms_provider', 'sms_api_key', 'sms_sender_id'];
+
+const NUMERIC_KEYS = ['penalty_late_amount', 'penalty_absent_amount', 'session_checkin_window_min', 'session_timeout_minutes', 'archive_after_days', 'ui_font_size'];
+
+router.get('/', roleCheck(['admin', 'secretary', 'treasurer', 'member']), (req, res) => {
+  const settings = Settings.getAll();
+  if (req.user.role !== 'admin') {
+    for (const key of SECRET_KEYS) delete settings[key];
+  }
+  res.json({ settings });
 });
 
-// Secretary and treasurer can update font size; admin can update all settings
-router.put('/', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {
-  let settingsToUpdate = req.body;
-
-  // Non-admin users can only update ui_font_size
-  if (req.user.role !== 'admin') {
-    settingsToUpdate = { ui_font_size: req.body.ui_font_size };
+router.put('/', roleCheck(['admin']), (req, res) => {
+  for (const key of NUMERIC_KEYS) {
+    if (req.body?.[key] === undefined) continue;
+    const n = Number(req.body[key]);
+    if (String(req.body[key]).trim() === '' || !Number.isFinite(n) || n < 0) {
+      return res.status(400).json({ error: `${key.replace(/_/g, ' ')} must be a number of 0 or more.` });
+    }
   }
-
-  const updated = Settings.setMany(settingsToUpdate, req.user.id);
+  const updated = Settings.setMany(req.body, req.user.id);
 
   AuditLog.record({
     userId: req.user.id,
     action: 'settings_update',
     targetType: 'settings',
     targetId: 'global',
-    details: settingsToUpdate
+    details: Object.fromEntries(Object.entries(req.body || {}).map(([k, v]) => [k, SECRET_KEYS.includes(k) ? '••••' : v]))
   });
 
   res.json({ settings: updated });

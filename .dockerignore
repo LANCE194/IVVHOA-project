@@ -1,0 +1,9 @@
+**/node_modules
+dist
+runtime
+build
+.git
+backend/.env
+backend/storage
+backend/database/*.db*
+frontend/dist
