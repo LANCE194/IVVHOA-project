@@ -22,6 +22,12 @@ afterAll(() => {
 });
 
 describe('default officer accounts', () => {
+  it('the defaults are admin@ / secretary@ / treasurer@ivgva.local with the agreed passwords', () => {
+    const expected = { 'admin@ivgva.local': 'ChangeMe123!', 'secretary@ivgva.local': 'Secretary123!', 'treasurer@ivgva.local': 'Treasurer123!' };
+    expect(DEFAULT_OFFICERS.map((d) => d.email)).toEqual(Object.keys(expected));
+    for (const d of DEFAULT_OFFICERS) expect(bcrypt.compareSync(expected[d.email], d.passwordHash)).toBe(true);
+  });
+
   it('never stores a plain-text password in the code', () => {
     for (const d of DEFAULT_OFFICERS) {
       expect(d.password).toBeUndefined();
@@ -38,6 +44,8 @@ describe('default officer accounts', () => {
       expect(u.role).toBe(d.role);
       expect(u.must_change_password).toBe(0);
       expect(u.password_hash).toBe(d.passwordHash);
+      expect(User.findByLogin(d.email).id).toBe(u.id); // email and short name both sign in
+      expect(User.findByLogin(d.email.toUpperCase()).id).toBe(u.id);
       expect(outboxFor(u.id)).toBe(0); // not uploaded until this device joins an empty cloud
     }
     expect(seededDefaultUserIds()).toHaveLength(3);

@@ -101,14 +101,14 @@ The old version's *contributions* feature has no equivalent here; those records 
 ### Default officer accounts
 A new officers' desktop starts with three accounts (no setup screen):
 
-| Role | Username |
-|---|---|
-| President | `president` |
-| Secretary | `secretary` |
-| Treasurer | `treasurer` |
+| Role | Sign in with | (or) |
+|---|---|---|
+| President | `admin@ivgva.local` | `president` |
+| Secretary | `secretary@ivgva.local` | `secretary` |
+| Treasurer | `treasurer@ivgva.local` | `treasurer` |
 
-* Their passwords are **permanent** (no forced change) and are given to the officers privately — they are not
-  written anywhere in this repository; the code only keeps bcrypt hashes (`backend/services/defaultAccounts.js`).
+* Their passwords are **permanent** (no forced change) and are given to the officers; the code only keeps bcrypt
+  hashes (`backend/services/defaultAccounts.js`). Spaces copied before/after a password are ignored at sign-in.
 * They are created only on a brand-new (empty) installation. A password changed later (Change my password, or
   Settings → User Accounts) is kept, and an account deleted later is not recreated.
 * Forgot a password? Close the app and run `npm run reset-default-officers --prefix backend -- "%APPDATA%\ivvhoa-attendtrack-desktop\data\ivgva.db"`

@@ -1,6 +1,6 @@
 // Puts the president, secretary and treasurer accounts back to their default
-// usernames (president / secretary / treasurer) and default passwords (the ones
-// handed to the officers), unlocked and with no password change required.
+// logins (admin@ivgva.local, secretary@ivgva.local, treasurer@ivgva.local) and
+// default passwords, unlocked and with no password change required.
 // Close the desktop app first. Usage (from the project folder):
 //   npm run reset-default-officers --prefix backend                  (repo database)
 //   npm run reset-default-officers --prefix backend -- "C:\path\to\ivgva.db"
@@ -17,6 +17,6 @@ const { resetDefaultOfficerAccounts } = await import('../services/defaultAccount
 runMigrations();
 tursoSync.init(); // installs change capture so the reset is uploaded next time the app syncs
 for (const r of resetDefaultOfficerAccounts()) {
-  console.log(`${r.action.padEnd(7)} ${r.role.padEnd(9)} username: ${r.username}  (default password)`);
+  console.log(`${r.action.padEnd(7)} ${r.role.padEnd(9)} ${r.email}  (default password)`);
 }
 process.exit(0);

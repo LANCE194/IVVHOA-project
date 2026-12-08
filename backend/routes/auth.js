@@ -24,7 +24,12 @@ router.post('/login', rateLimit({ windowMs: 60_000, max: 20 }), loginLimiter, (r
     return res.status(401).json({ error: 'Invalid username/email or password.' });
   }
 
-  if (!checkPassword(password, user.password_hash)) {
+  // A password copied from a message often picks up a space before or after
+  // it; the exact text is tried first, then without those spaces.
+  const trimmed = password.trim();
+  const passwordOk = checkPassword(password, user.password_hash)
+    || (trimmed !== password && trimmed.length > 0 && checkPassword(trimmed, user.password_hash));
+  if (!passwordOk) {
     const { locked } = registerFailedAttempt(user);
     if (locked) {
       AuditLog.record({ userId: user.id, action: 'account_locked', targetType: 'user', targetId: user.id });

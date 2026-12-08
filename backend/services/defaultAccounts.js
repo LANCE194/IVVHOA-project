@@ -5,8 +5,10 @@ import { setupAllowedHere } from './portal.js';
 
 // The HOA's standard officer accounts. Every new officers' installation starts
 // with them (no setup screen, no temporary password), so the president,
-// secretary and treasurer can sign in right away. Only bcrypt hashes are kept
-// here: the passwords themselves are handed to the officers, never published.
+// secretary and treasurer can sign in right away:
+//   admin@ivgva.local / secretary@ivgva.local / treasurer@ivgva.local
+// (the short names president / secretary / treasurer work too). The passwords
+// are given to the officers; only their bcrypt hashes are kept here.
 // Put the accounts back to these with
 //   npm run reset-default-officers --prefix backend
 // A password changed later (Change my password / Settings → User Accounts) is
@@ -15,12 +17,12 @@ import { setupAllowedHere } from './portal.js';
 // passwords (e.g. tests, or another HOA). DEFAULT_OFFICER_ACCOUNTS=false brings
 // back the first-run setup screen instead.
 export const DEFAULT_OFFICERS = [
-  { username: 'president', role: 'admin', fullName: 'President', envKey: 'DEFAULT_OFFICER_PASSWORD_PRESIDENT',
-    passwordHash: '$2a$12$w2KsCJAw7GkJW6YwEhRmfeEMzfxiMqj.3akImusOcnGJJ1sq7s6.m' },
-  { username: 'secretary', role: 'secretary', fullName: 'Secretary', envKey: 'DEFAULT_OFFICER_PASSWORD_SECRETARY',
-    passwordHash: '$2a$12$RTzXoesBXA0cnKPmdUynCOLLT9z8kFWLM.V3AOEYKiXTSFkwhJKa2' },
-  { username: 'treasurer', role: 'treasurer', fullName: 'Treasurer', envKey: 'DEFAULT_OFFICER_PASSWORD_TREASURER',
-    passwordHash: '$2a$12$deyFQjjuDI182yYxe3JDEuem/DpALRELouh1pbDnu9tq4nA7HzovG' }
+  { email: 'admin@ivgva.local', username: 'president', role: 'admin', fullName: 'President', envKey: 'DEFAULT_OFFICER_PASSWORD_PRESIDENT',
+    passwordHash: '$2a$12$g9PofPYpkzii/EEe7zTbiO2bPK0vpkF14sd1BSIGWGU5me6BuRgCO' },
+  { email: 'secretary@ivgva.local', username: 'secretary', role: 'secretary', fullName: 'Secretary', envKey: 'DEFAULT_OFFICER_PASSWORD_SECRETARY',
+    passwordHash: '$2a$12$8.qRNLeHtO2S4YYNd3Mtl.F64DIbffPrkf/ne9s74TMp3uNyBnNYq' },
+  { email: 'treasurer@ivgva.local', username: 'treasurer', role: 'treasurer', fullName: 'Treasurer', envKey: 'DEFAULT_OFFICER_PASSWORD_TREASURER',
+    passwordHash: '$2a$12$Asu9/v3V9RNjGayPHEjSUOWeSX.k1txG0LZDbXEmY1DnXOtRESjSS' }
 ];
 
 function defaultHash(d) {
@@ -83,9 +85,9 @@ export function ensureDefaultOfficerAccounts({ waitingForCloud = false, cloudCon
   if (!defaultAccountsEnabled() || !setupAllowedHere() || waitingForCloud) return { skipped: true };
   if (User.count() > 0) return { created: [] };
   const create = () => DEFAULT_OFFICERS.map((d) => {
-    const taken = User.findByUsername(d.username);
+    const taken = findOfficer(d);
     if (taken) return taken.id;
-    return User.create({ username: d.username, passwordHash: defaultHash(d), role: d.role, fullName: d.fullName }).id;
+    return User.create({ email: d.email, username: d.username, passwordHash: defaultHash(d), role: d.role, fullName: d.fullName }).id;
   });
   if (cloudConnected) {
     create();
@@ -100,21 +102,30 @@ export function ensureDefaultOfficerAccounts({ waitingForCloud = false, cloudCon
   return { created: DEFAULT_OFFICERS.map((d) => d.username) };
 }
 
+// The account for a default officer, found by its email or its short name.
+function findOfficer(d) {
+  return User.findByEmail(d.email) || User.findByUsername(d.username);
+}
+
 // Puts the three officer accounts back to the default username, password and
 // role (creating any that are missing), unlocks and re-activates them, and
 // makes sure no password change is demanded.
 export function resetDefaultOfficerAccounts() {
   const report = [];
   for (const d of DEFAULT_OFFICERS) {
-    const existing = User.findByUsername(d.username);
+    const existing = findOfficer(d);
     if (existing) {
+      // Another account holding the email or short name would block the update.
+      for (const other of [User.findByEmail(d.email), User.findByUsername(d.username)]) {
+        if (other && other.id !== existing.id) throw new Error(`${d.email} / ${d.username} is used by another account.`);
+      }
       User.updatePassword(existing.id, defaultHash(d), { mustChange: false });
-      User.update(existing.id, { role: d.role, isActive: true });
+      User.update(existing.id, { email: d.email, username: d.username, role: d.role, isActive: true });
       User.resetFailedAttempts(existing.id);
-      report.push({ username: d.username, role: d.role, action: 'reset' });
+      report.push({ email: d.email, username: d.username, role: d.role, action: 'reset' });
     } else {
-      User.create({ username: d.username, passwordHash: defaultHash(d), role: d.role, fullName: d.fullName });
-      report.push({ username: d.username, role: d.role, action: 'created' });
+      User.create({ email: d.email, username: d.username, passwordHash: defaultHash(d), role: d.role, fullName: d.fullName });
+      report.push({ email: d.email, username: d.username, role: d.role, action: 'created' });
     }
   }
   return report;

@@ -39,6 +39,9 @@ describe('auth', () => {
     expect((await t.call('POST', '/auth/login', { body: { email: 'ANA@example.com', password: 'Strong123pass' } })).status).toBe(200);
     expect((await t.call('POST', '/auth/login', { body: { email: ['x'], password: 1 } })).status).toBe(400);
     expect((await t.call('POST', '/auth/login', { body: { email: 'ana@example.com', password: 'nope' } })).status).toBe(401);
+    // Spaces picked up when copying the email or password are ignored.
+    expect((await t.call('POST', '/auth/login', { body: { login: '  ana@example.com ', password: ' Strong123pass ' } })).status).toBe(200);
+    expect((await t.call('POST', '/auth/login', { body: { login: 'ana@example.com', password: 'Strong123pas' } })).status).toBe(401);
   });
 
   it('rejects requests without a valid token', async () => {

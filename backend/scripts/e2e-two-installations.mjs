@@ -127,12 +127,12 @@ async function main() {
 
   const setupNeeded = await D('GET', '/setup/status');
   check('new desktop needs no setup: default officer accounts exist', setupNeeded.data.needsSetup === false);
-  const defaults = [['president', 'president', 'E2e-President-2026'], ['secretary', 'secretary', 'E2e-Secretary-2026'], ['treasurer', 'treasurer', 'E2e-Treasurer-2026']];
+  const defaults = [['president', 'admin@ivgva.local', 'E2e-President-2026'], ['secretary', 'secretary@ivgva.local', 'E2e-Secretary-2026'], ['treasurer', 'treasurer@ivgva.local', 'E2e-Treasurer-2026']];
   const officers = {};
   for (const [role, login, password] of defaults) {
     const r = await D('POST', '/auth/login', { body: { login, password } });
     officers[role] = { token: r.data.token, user: r.data.user };
-    check(`${role} signs in with the default username "${login}" (permanent password, no forced change)`, r.status === 200 && r.data.user && !r.data.user.mustChangePassword, r.data.error || '');
+    check(`${role} signs in with the default ${login} (permanent password, no forced change)`, r.status === 200 && r.data.user && !r.data.user.mustChangePassword, r.data.error || '');
   }
   const pres = officers.president.token;
 
