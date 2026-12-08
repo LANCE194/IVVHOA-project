@@ -8,6 +8,7 @@ import { authGuard } from '../middleware/authGuard.js';
 import { loginLimiter, registerFailedAttempt } from '../middleware/loginLimiter.js';
 import { rateLimit } from '../middleware/security.js';
 import { roleAllowedHere, wrongPortalMessage } from '../services/portal.js';
+import { isDemo } from '../services/demo.js';
 
 const router = Router();
 
@@ -30,7 +31,8 @@ router.post('/login', rateLimit({ windowMs: 60_000, max: 20 }), loginLimiter, (r
   const passwordOk = checkPassword(password, user.password_hash)
     || (trimmed !== password && trimmed.length > 0 && checkPassword(trimmed, user.password_hash));
   if (!passwordOk) {
-    const { locked } = registerFailedAttempt(user);
+    // The visitor demo's shared accounts are never locked by wrong guesses.
+    const { locked } = isDemo() ? { locked: false } : registerFailedAttempt(user);
     if (locked) {
       AuditLog.record({ userId: user.id, action: 'account_locked', targetType: 'user', targetId: user.id });
       return res.status(423).json({ error: 'Too many failed attempts. Account locked for 15 minutes.' });

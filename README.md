@@ -139,6 +139,26 @@ stored (`face_profiles`, president/secretary only, synced like other data); the 
 person than to the scanned member is rejected too. Offline scans keep the captured face and are checked when they
 upload.
 
+## Visitor demo website (for visitors and buyers)
+A separate sample website where anyone can try every role. It is started with `node backend/demo-server.mjs` and
+is **not** the real system: it has its own throw-away database with sample data (fresh on every start) and never
+connects to Turso, so the desktop app, the member website and their data are not affected.
+
+| Account (shown on the demo's login screen) | Role |
+|---|---|
+| `visitor.president` | President (admin) |
+| `visitor.secretary` | Secretary |
+| `visitor.treasurer` | Treasurer |
+| `visitor.member` | Member |
+
+Password for all: `Visitor123!`. These accounts exist only on the demo website. Visitors can try everything except
+changing passwords, managing accounts, cloud sync, restoring backups and deleting all data (so one visitor can't lock
+out the others). The page shows a "VISITOR DEMO" strip.
+
+**Deploy on Render:** New + → Web Service → this repository → Language **Docker**, Instance Type **Free** →
+Advanced → **Docker Command**: `node backend/demo-server.mjs`, **Health Check Path**: `/api/health` → add
+`JWT_SECRET` (Generate) → Deploy. Do **not** add the Turso variables to the demo. (Also in `render.yaml` as `ivvhoa-demo`.)
+
 ## Database: better-sqlite3 + Turso
 
 * `backend/database/db.js` — the local better-sqlite3 connection used by every model.

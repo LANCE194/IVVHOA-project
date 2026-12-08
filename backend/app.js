@@ -31,6 +31,7 @@ import auditRoutes from './routes/audit.js';
 import settingsRoutes from './routes/settings.js';
 import messengerRoutes from './routes/messenger.js';
 import facesRoutes from './routes/faces.js';
+import { isDemo, demoGuard, DEMO_ACCOUNTS, DEMO_PASSWORD } from './services/demo.js';
 import contributionsRoutes from './routes/contributions.js';
 import contributionPurposesRoutes from './routes/contribution-purposes.js';
 import treasurerDashboardRoutes from './routes/treasurer-dashboard.js';
@@ -60,8 +61,13 @@ export function createApp() {
   });
 
   api.get('/health', (req, res) => {
-    res.json({ status: 'ok', service: appConfig.name, mode: process.env.APP_MODE || 'web', portal: portal(), roles: allowedRoles() });
+    res.json({
+      status: 'ok', service: appConfig.name, mode: process.env.APP_MODE || 'web', portal: portal(), roles: allowedRoles(),
+      // Visitor demo only (demo-server.mjs): the sample accounts for its login screen.
+      ...(isDemo() ? { demo: true, demoAccounts: DEMO_ACCOUNTS.map((a) => ({ username: a.username, label: a.label, password: DEMO_PASSWORD })) } : {})
+    });
   });
+  if (isDemo()) api.use(demoGuard);
 
   api.use('/setup', setupRoutes);
   api.use('/auth', authRoutes);

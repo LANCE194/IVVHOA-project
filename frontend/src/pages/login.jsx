@@ -13,6 +13,9 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
+  // Visitor demo website only: sample accounts to try (none on the real system).
+  const [demoAccounts, setDemoAccounts] = useState(null);
+  useEffect(() => { api.health().then((h) => { if (h.demo) setDemoAccounts(h.demoAccounts || []); }).catch(() => {}); }, []);
 
   // Brand-new installation with no accounts yet → first-run setup.
   useEffect(() => {
@@ -127,6 +130,26 @@ export default function Login() {
               Forgot your password? Ask the president to reset it.
             </p>
           </form>
+
+          {demoAccounts && (
+            <div data-testid="demo-accounts" style={{ marginTop: 20, padding: 14, borderRadius: 12, border: '1px dashed rgba(124,58,237,0.7)', background: 'rgba(124,58,237,0.08)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.5, color: '#a78bfa', marginBottom: 4 }}>VISITOR DEMO</div>
+              <p style={{ fontSize: 13, margin: '0 0 10px', color: 'var(--ivgva-muted)' }}>
+                Try the system with sample data. Click an account to fill it in, then press Login.
+              </p>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                {demoAccounts.map((a) => (
+                  <button key={a.username} type="button" className="btn-outline" style={{ fontSize: 13, padding: '0.45em 0.6em' }}
+                    onClick={() => { setEmail(a.username); setPassword(a.password); setError(null); }}>
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+              <p style={{ fontSize: 12, margin: '10px 0 0', color: 'var(--ivgva-muted)' }}>
+                Username: <code>{demoAccounts[0]?.username.split('.')[0]}.president</code> / <code>.secretary</code> / <code>.treasurer</code> / <code>.member</code> · Password: <code>{demoAccounts[0]?.password}</code>
+              </p>
+            </div>
+          )}
 
         </div>
       </div>

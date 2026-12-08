@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth, homePathFor } from './context/AuthContext.jsx';
 import IdleLogout from './components/IdleLogout.jsx';
+import DemoBanner from './components/DemoBanner.jsx';
 import { initFontSize } from './fontSize.js';
 import { api } from './api/client.js';
 import ProtectedRoute from './router/ProtectedRoute.jsx';
@@ -99,6 +100,7 @@ export default function App() {
     <Router>
       <AuthProvider>
         <IdleLogout />
+        <DemoBanner />
         <Suspense fallback={<Loading />}>
           <Routes>
             {/* Public */}

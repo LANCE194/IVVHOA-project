@@ -18,3 +18,17 @@ services:
         generateValue: true
       - key: APP_BASE_URL            # https://<this site>, used in email links
         sync: false
+
+  # Visitor demo (optional): a separate sample site for visitors and buyers,
+  # with visitor accounts for every role and sample data. Own throw-away
+  # database (fresh on every start), never connected to Turso, so the real
+  # system is not affected.
+  - type: web
+    name: ivvhoa-demo
+    runtime: docker
+    plan: free
+    dockerCommand: node backend/demo-server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
