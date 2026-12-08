@@ -33,7 +33,7 @@ of data through **Turso**:
 2. **Desktop app on the officers' PC** — run `dist\IVVHOA AttendTrack Setup 1.3.0.exe`. An existing installation
    is upgraded in place and its members are carried over. Sign in, then:
    * **Settings → Cloud Sync → Connect to Turso** (URL + token). The desktop uploads all data.
-   * **Settings → Email & Messenger → Member website address** (the URL from step 3) — printed on sign-in slips.
+   * **Settings → Cloud Sync → Member website address** (the URL from step 3) — printed on sign-in slips.
    * **Settings → User Accounts → Create member logins** → **Print sign-in slips** and hand them out.
 3. **Member website** — deploy this repo's `Dockerfile` (on Render: *New → Blueprint*, it reads `render.yaml`) with:
    `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `JWT_SECRET` (any long random string) and `APP_BASE_URL`
@@ -175,11 +175,10 @@ no SMS provider or load needed). Officers open **Messages**, members open **Chat
 * **QR passes** — *Send via Messenger* on a member, or *Send QR Passes via Messenger* for everyone with a login.
 * Privacy: nobody, the president included, can open a direct chat or group they are not in.
 
-## Email
-Set up in **Settings → Email & Messenger** (or the `EMAIL_*` variables in `backend/.env.example`):
-* **Email (SMTP)** — password-reset links and members' QR passes. Gmail works with an App Password
-  (smtp.gmail.com, port 587). Use *Send test email* after saving.
-* Without email, “Forgot password” tells the user to ask the admin, who resets it under User Accounts.
+## No email needed
+All communication goes through the built-in Messenger (above): everyone can chat with everyone, and QR passes are
+sent as a chat message. Forgotten passwords: the login screen tells the user to ask the president, who resets it
+under **Settings → Accounts → Manage user accounts**.
 
 Officer sessions sign out after 30 minutes of inactivity (Settings → Security; 0 turns it off). The Live Attendance
 scanning screen never signs out.

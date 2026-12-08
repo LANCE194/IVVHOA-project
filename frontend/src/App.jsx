@@ -17,8 +17,6 @@ const Router = BrowserRouter;
 // Pages load on demand so the first screen appears quickly.
 const Setup = lazy(() => import('./pages/setup.jsx'));
 const ChangePassword = lazy(() => import('./pages/change-password.jsx'));
-const ForgotPassword = lazy(() => import('./pages/forgot-password.jsx'));
-const ResetPassword = lazy(() => import('./pages/reset-password.jsx'));
 
 const Dashboard = lazy(() => import('./pages/dashboard.jsx'));
 const TreasurerDashboard = lazy(() => import('./pages/TreasurerDashboard.jsx'));
@@ -108,8 +106,6 @@ export default function App() {
             <Route path="/login" element={<LoginRoute />} />
             <Route path="/setup" element={<Setup />} />
             <Route path="/change-password" element={<ChangePasswordRoute />} />
-            <Route path="/forgot-password" element={<ForgotPassword />} />
-            <Route path="/reset-password" element={<ResetPassword />} />
 
             {/* Officers: admin (president), secretary, treasurer */}
             <Route element={<ProtectedRoute roles={['admin', 'secretary', 'treasurer']}><AdminLayout /></ProtectedRoute>}>

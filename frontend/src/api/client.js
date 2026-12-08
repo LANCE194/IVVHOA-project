@@ -216,8 +216,6 @@ export const api = {
   runCleanup: () => request('/temp/cleanup', { method: 'POST' }),
   syncOfflineScans: (scans) => request('/backup/sync', { method: 'POST', body: { scans } }),
   logout: () => request('/auth/logout', { method: 'POST' }),
-  forgotPassword: (email) => request('/password/forgot', { method: 'POST', body: { email }, auth: false }),
-  resetPassword: (token, newPassword) => request('/password/reset', { method: 'POST', body: { token, newPassword }, auth: false }),
   listMembers: () => request('/members'),
   getMember: (id) => request(`/members/${id}`),
   createMember: (member) => request('/members', { method: 'POST', body: member }),
@@ -312,8 +310,6 @@ export const api = {
   downloadArchiveFile: (id, fallbackName) =>
     requestBlobWithFilename(`/archive/files/${id}/download`, fallbackName || `archive-${id}`).then(({ blob, filename }) => saveBlob(blob, filename)),
   deleteArchiveFile: (id) => request(`/archive/files/${id}`, { method: 'DELETE' }),
-  notificationStatus: () => request('/notifications/status'),
-  testEmail: (to) => request('/notifications/test-email', { method: 'POST', body: { to } }),
   messengerQrAll: () => request('/qr-delivery/all-messenger', { method: 'POST' }),
 
   // Messenger (replaces SMS)

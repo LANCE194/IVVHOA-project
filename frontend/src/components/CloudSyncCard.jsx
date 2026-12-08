@@ -20,6 +20,20 @@ export default function CloudSyncCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [siteUrl, setSiteUrl] = useState('');
+  const [siteMsg, setSiteMsg] = useState(null);
+  useEffect(() => { api.getSettings().then((d) => setSiteUrl(d.settings.app_public_url || '')).catch(() => {}); }, []);
+  async function saveSite(e) {
+    e.preventDefault();
+    setSiteMsg(null);
+    try {
+      const { settings } = await api.updateSettings({ app_public_url: siteUrl.trim() });
+      setSiteUrl(settings.app_public_url || '');
+      setSiteMsg('Saved.');
+    } catch (err) {
+      setSiteMsg(err.message);
+    }
+  }
 
   const refresh = useCallback(() => api.syncStatus().then((d) => setStatus(d.sync)).catch((e) => setError(e.message)), []);
 
@@ -123,6 +137,17 @@ export default function CloudSyncCard() {
       )}
 
       {error && <p style={{ color: 'var(--ivgva-red)', fontSize: 13, marginBottom: 0 }}>{error}</p>}
+
+      <form onSubmit={saveSite} style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--ivgva-border)' }}>
+        <label style={{ fontSize: 13, fontWeight: 600, display: 'grid', gap: 4 }}>
+          Member website address — printed on members' sign-in slips
+          <span style={{ display: 'flex', gap: 8 }}>
+            <input className="input" placeholder="https://ivvhoa-members.onrender.com" value={siteUrl} onChange={(e) => setSiteUrl(e.target.value)} />
+            <button className="btn-outline" type="submit">Save</button>
+          </span>
+        </label>
+        {siteMsg && <p style={{ fontSize: 12, margin: '6px 0 0', color: siteMsg === 'Saved.' ? 'var(--ivgva-success)' : 'var(--ivgva-red)' }}>{siteMsg}</p>}
+      </form>
     </div>
   );
 }

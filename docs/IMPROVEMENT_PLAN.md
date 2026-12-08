@@ -86,7 +86,7 @@ A janitor runs every 10 min: purges expired temp entries, used/expired reset tok
 ### Phase 6 — Second pass ("improve everything")
 - [x] Page reloads on nested routes (`/sessions/:id/live`, `/members/:id/profile`, …) loaded a blank page:
       relative asset base (`./`) → absolute (`/`); missing assets now return 404 instead of HTML.
-- [x] Real email (nodemailer/SMTP) — configurable in Settings → Email & Messenger, with a test button. (SMS replaced by the built-in Messenger in 1.3.)
+- [x] Communication through the built-in Messenger only (2.0: the Email settings, Send via Email and email password reset were removed; SMS was replaced in 1.3).
       Password-reset links now actually get emailed; QR passes are emailed with the image attached.
 - [x] Member import from Excel/CSV with preview, duplicate detection and automatic QR passes.
 - [x] "Email QR Passes" bulk action.

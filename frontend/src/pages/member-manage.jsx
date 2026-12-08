@@ -75,7 +75,7 @@ export default function MemberManage() {
   async function handleDeliverQr(channel) {
     try {
       const res = await api.deliverQr(id, channel);
-      setDeliveryResult(res.result.sent ? `QR pass sent via ${channel === 'messenger' ? 'Messenger (check your chat with this member)' : 'email'}.` : `QR not sent: ${res.result.reason}`);
+      setDeliveryResult(res.result.sent ? 'QR pass sent via Messenger (check your chat with this member).' : `QR not sent: ${res.result.reason}`);
     } catch (err) {
       setDeliveryResult('Error: ' + err.message);
     }
@@ -139,7 +139,6 @@ export default function MemberManage() {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>QR Code Delivery</h3>
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="btn-outline" onClick={() => handleDeliverQr('email')}>Send via Email</button>
             <button className="btn-outline" onClick={() => handleDeliverQr('messenger')}>Send via Messenger</button>
           </div>
           {deliveryResult && <p style={{ fontSize: 13, marginTop: 10, color: 'var(--ivgva-muted)' }}>{deliveryResult}</p>}

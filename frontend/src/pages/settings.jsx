@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { FONT_SIZE_PRESETS, applyFontSize, cacheFontSize } from '../fontSize.js';
 import CloudSyncCard from '../components/CloudSyncCard.jsx';
 import StorageCard from '../components/StorageCard.jsx';
-import MessagingCard from '../components/MessagingCard.jsx';
 
 import { useAuth } from '../context/AuthContext.jsx';
 import { isAdmin } from '../utils/permissions.js';
@@ -186,7 +185,6 @@ export default function Settings() {
         </div>
       </div>
 
-      <MessagingCard />
       <CloudSyncCard />
       <StorageCard />
       </>)}

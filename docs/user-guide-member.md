@@ -3,7 +3,7 @@
 ---
 
 ## Logging in
-Go to the web address your admin gave you and log in with the email and password they set up for you. If you forget your password, click **Forgot password?** on the login page.
+Go to the web address your admin gave you and log in with the email and password they set up for you. If you forget your password, ask the president to reset it. To talk to officers or other members, open **Messages**.
 
 ---
 

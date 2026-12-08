@@ -108,6 +108,18 @@ describe('messenger: direct chats, files and message actions', () => {
     convId = a.data.conversation.id;
   });
 
+  it('members can message each other directly', async () => {
+    const chat = await t.call('POST', '/messenger/conversations', { token: tokens.m1, body: { type: 'direct', userId: ids.m2 } });
+    expect(chat.status).toBe(200);
+    const id = chat.data.conversation.id;
+    const sent = await upload(`/messenger/conversations/${id}/messages`, tokens.m1, { body: 'Hi Pedro, see you at the assembly!' });
+    expect(sent.status).toBe(201);
+    const reply = await upload(`/messenger/conversations/${id}/messages`, tokens.m2, { body: 'See you, Maria!' });
+    expect(reply.status).toBe(201);
+    const seen = (await t.call('GET', `/messenger/conversations/${id}/messages`, { token: tokens.m1 })).data.messages.map((m) => m.body);
+    expect(seen).toEqual(expect.arrayContaining(['Hi Pedro, see you at the assembly!', 'See you, Maria!']));
+  });
+
   it('sends text with photos and documents, and serves them back', async () => {
     const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
     const pdf = Buffer.from('%PDF-1.4 receipt');

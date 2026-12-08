@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, homePathFor } from '../context/AuthContext.jsx';
 import { api } from '../api/client.js';
 import logo from '../assets/village-removebg-preview.png';
@@ -123,11 +123,9 @@ export default function Login() {
               {loading ? 'Signing in…' : 'Login'}
             </button>
 
-            <div style={{ textAlign: 'center', marginTop: 18 }}>
-              <Link to="/forgot-password" style={{ color: 'var(--ivgva-blue)', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
-                Forgot password?
-              </Link>
-            </div>
+            <p style={{ textAlign: 'center', marginTop: 18, marginBottom: 0, fontSize: 13, color: 'var(--ivgva-muted)' }}>
+              Forgot your password? Ask the president to reset it.
+            </p>
           </form>
 
         </div>
