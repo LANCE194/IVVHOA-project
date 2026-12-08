@@ -3,13 +3,12 @@ import { User } from '../database/models/User.js';
 const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 
-// Checks lockout status before credentials are verified, and exposes
-// helpers the auth route uses after a failed/successful attempt.
+// Rejects logins for accounts that are currently locked out.
 export function loginLimiter(req, res, next) {
-  const { email } = req.body;
-  if (!email) return next();
+  const login = req.body?.login ?? req.body?.email;
+  if (typeof login !== 'string' || !login.trim()) return next();
 
-  const user = User.findByEmail(email.toLowerCase().trim());
+  const user = User.findByLogin(login);
   if (user && user.locked_until && new Date(user.locked_until) > new Date()) {
     return res.status(423).json({ error: 'Account temporarily locked due to too many failed attempts. Try again later.' });
   }

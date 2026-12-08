@@ -1,15 +1,31 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { spawn, execSync } = require('child_process');
+const net = require('net');
+const http = require('http');
+const { spawn } = require('child_process');
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Desktop shell. The Express backend (API + built web app) runs as a child
+// process on a free localhost port, and the window simply loads it — so the
+// desktop app and the website run exactly the same code.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// Optional data folder override (testing, or a portable install on a USB
+// drive). Must run before anything reads app.getPath('userData').
+if (process.env.IVVHOA_DATA_DIR) app.setPath('userData', path.resolve(process.env.IVVHOA_DATA_DIR));
 
 const isDev = !app.isPackaged;
-let mainWindow;
-let backendProcess;
+const DEV_BACKEND_PORT = Number(process.env.BACKEND_PORT || 4000);
+const VITE_URL = process.env.VITE_DEV_URL || 'http://localhost:5173';
 
-// Prevent multiple instances of the app from opening
-const gotLock = app.requestSingleInstanceLock();
-if (!gotLock) {
+let mainWindow = null;
+let backendProcess = null;
+let backendPort = null;
+let isQuitting = false;
+let backendFailureShown = false;
+
+if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => {
@@ -20,212 +36,257 @@ if (!gotLock) {
   });
 }
 
-// Kills any process already listening on the given port (Windows).
-// Prevents EADDRINUSE crashes caused by orphaned backend processes
-// left over from a previous run that didn't exit cleanly.
-function freePort(port) {
-  try {
-    const output = execSync(`netstat -ano | findstr :${port}`).toString();
-    const lines = output.split('\n').filter(Boolean);
-    const pids = new Set();
-    for (const line of lines) {
-      const parts = line.trim().split(/\s+/);
-      const pid = parts[parts.length - 1];
-      if (pid && pid !== '0') pids.add(pid);
-    }
-    for (const pid of pids) {
-      try {
-        execSync(`taskkill /PID ${pid} /F`);
-        console.log(`Freed port ${port}: killed stale process ${pid}`);
-      } catch (e) {
-        // process may have already exited between netstat and taskkill — fine
-      }
-    }
-  } catch (e) {
-    // netstat/findstr returns non-zero when nothing is listening — nothing to clean up
-  }
+// Lets the OS pick an unused port instead of force-killing whatever already
+// listens on a fixed one (the old freePort() did `taskkill /F` on port 4000).
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
 }
 
-// --- Start your Express backend as a child process ---
-let isQuitting = false; // suppresses "backend died" warnings during normal shutdown
-let backendFailureShown = false; // only nag the user once per session
+function waitForHealth(port, timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  return new Promise((resolve, reject) => {
+    const attempt = () => {
+      const req = http.get({ host: '127.0.0.1', port, path: '/api/health', timeout: 1500 }, (res) => {
+        res.resume();
+        if (res.statusCode === 200) return resolve();
+        retry();
+      });
+      req.on('error', retry);
+      req.on('timeout', () => { req.destroy(); retry(); });
+    };
+    const retry = () => {
+      if (Date.now() > deadline) return reject(new Error('Backend did not become ready in time.'));
+      if (!backendProcess) return reject(new Error('Backend process exited.'));
+      setTimeout(attempt, 300);
+    };
+    attempt();
+  });
+}
 
-// Packaged GUI apps have no console, so `stdio: 'inherit'` would silently
-// swallow backend output — which is exactly how a crash-at-startup bug
-// (missing 'xlsx' package) went unnoticed. Always tee backend output to a
-// log file so failures are diagnosable on end-user machines.
+function logPath() {
+  return path.join(app.getPath('userData'), 'logs', 'backend.log');
+}
+
+// Packaged GUI apps have no console, so backend output goes to a log file.
 function openBackendLog() {
-  const logDir = path.join(app.getPath('userData'), 'logs');
-  fs.mkdirSync(logDir, { recursive: true });
-  const logPath = path.join(logDir, 'backend.log');
+  const file = logPath();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   try {
-    // Keep the log from growing unbounded.
-    if (fs.existsSync(logPath) && fs.statSync(logPath).size > 5 * 1024 * 1024) {
-      fs.writeFileSync(logPath, '');
-    }
-  } catch {
-    // best effort — fall through and append anyway
-  }
-  return fs.openSync(logPath, 'a');
+    if (fs.existsSync(file) && fs.statSync(file).size > 5 * 1024 * 1024) fs.writeFileSync(file, '');
+  } catch { /* best effort */ }
+  return fs.openSync(file, 'a');
 }
 
-function reportBackendFailure(context, details) {
-  console.error(`[backend] ${context}`, details);
-  const logPath = path.join(app.getPath('userData'), 'logs', 'backend.log');
+function reportBackendFailure(context) {
+  console.error(`[backend] ${context}`);
   if (!isDev && !backendFailureShown && !isQuitting) {
     backendFailureShown = true;
     dialog.showErrorBox(
       'IVVHOA AttendTrack',
-      `The background service failed to start.\n\n${context}\n\nDetails were written to:\n${logPath}`
+      `The background service failed to start.\n\n${context}\n\nDetails were written to:\n${logPath()}`
     );
   }
 }
 
-function startBackend() {
-  freePort(4000); // clear any orphaned process before starting a fresh one
+async function startBackend() {
+  backendPort = isDev ? DEV_BACKEND_PORT : await getFreePort();
 
+  const dataRoot = app.getPath('userData');
   const env = {
     ...process.env,
-    PORT: '4000', // matches your Express PORT
+    PORT: String(backendPort),
+    HOST: '127.0.0.1', // desktop: never reachable from the network
+    APP_MODE: 'desktop'
   };
 
   if (!isDev) {
-    // Keep the SQLite database and all writable runtime files (backups,
-    // temp uploads) in a per-user writable location. The install dir
-    // (e.g. Program Files) is read-only for normal users, and writes or
-    // mkdirs there crash the backend with EPERM.
-    const dataDir = path.join(app.getPath('userData'), 'data');
-    fs.mkdirSync(dataDir, { recursive: true });
-    env.DB_PATH = path.join(dataDir, 'ivgva.db');
-    env.STORAGE_ROOT = path.join(dataDir, 'storage');
+    // Permanent data and backups live in a per-user writable folder; the
+    // install directory (Program Files) is read-only for normal users.
+    fs.mkdirSync(path.join(dataRoot, 'data'), { recursive: true });
+    env.NODE_ENV = 'production';
+    env.DB_PATH = path.join(dataRoot, 'data', 'ivgva.db');
+    env.STORAGE_DIR = path.join(dataRoot, 'storage');
+    env.FRONTEND_DIST = path.join(process.resourcesPath, 'frontend', 'dist');
   }
 
-  // Adjust this path to wherever your Express entry file lives,
-  // e.g. backend/server.js or backend/index.js
   const backendEntry = isDev
     ? path.join(__dirname, 'backend', 'server.js')
     : path.join(process.resourcesPath, 'backend', 'server.js');
 
-  // When packaged, use the portable Node runtime shipped as an extraResource
-  // so end users don't need Node.js installed. Fall back to system Node in dev.
+  // Packaged builds use the bundled Node runtime so users don't need Node.
   const nodeExecutable = isDev
     ? 'node'
     : process.platform === 'win32'
       ? path.join(process.resourcesPath, 'runtime', 'node.exe')
       : path.join(process.resourcesPath, 'runtime', 'bin', 'node');
 
-  const stdio = isDev ? 'inherit' : ['ignore', openBackendLog(), openBackendLog()];
+  const logFd = isDev ? null : openBackendLog();
+  const stdio = isDev ? ['ignore', 'inherit', 'inherit', 'ipc'] : ['ignore', logFd, logFd, 'ipc'];
 
-  // --no-warnings suppresses native-module/experimental console warnings.
-  // windowsHide stops Windows from allocating a visible console window for
-  // the backend (node.exe is a console-subsystem executable).
   backendProcess = spawn(nodeExecutable, ['--no-warnings', backendEntry], {
+    cwd: path.dirname(backendEntry),
     stdio,
     env,
-    windowsHide: true,
+    windowsHide: true
   });
 
-  backendProcess.on('error', (err) => {
-    reportBackendFailure(`Failed to launch: ${err.message}`);
-  });
-
+  backendProcess.on('error', (err) => reportBackendFailure(`Failed to launch: ${err.message}`));
   backendProcess.on('exit', (code, signal) => {
+    backendProcess = null;
     if (signal || isQuitting || code === 0) return;
     reportBackendFailure(`Process exited unexpectedly with code ${code}`);
   });
+
+  await waitForHealth(backendPort);
 }
 
-// Kills the current backend process and starts a fresh one — used after a
-// database import/restore, since the backend closes its SQLite connection
-// as part of that and needs a clean process to reopen the new file.
-function restartBackend() {
+// Asks the backend to flush pending cloud sync and close the database, then
+// force-kills it if it doesn't exit in time.
+function stopBackend(timeoutMs = 5000) {
   return new Promise((resolve) => {
-    if (backendProcess) {
-      backendProcess.once('exit', () => {
-        startBackend();
-        resolve();
-      });
-      backendProcess.kill();
-    } else {
-      startBackend();
+    const proc = backendProcess;
+    if (!proc) return resolve();
+    const timer = setTimeout(() => {
+      try { proc.kill(); } catch { /* already gone */ }
       resolve();
+    }, timeoutMs);
+    proc.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    try {
+      proc.send('shutdown');
+    } catch {
+      proc.kill();
     }
   });
 }
+
+async function restartBackend() {
+  await stopBackend();
+  await startBackend();
+}
+
+const LOADING_HTML = `data:text/html;charset=utf-8,${encodeURIComponent(`
+<!doctype html><html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;
+font-family:Segoe UI,system-ui,sans-serif;background:#f4f7f5;color:#1f3d2b">
+<div style="text-align:center"><div style="width:42px;height:42px;border:4px solid #cfe3d6;border-top-color:#2f7d4f;
+border-radius:50%;margin:0 auto 16px;animation:s 0.9s linear infinite"></div>Starting IVVHOA AttendTrack…</div>
+<style>@keyframes s{to{transform:rotate(360deg)}}</style></body></html>`)}`;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
-    icon: path...join(__dirname, 'build', 'icon.ico'),
+    minWidth: 960,
+    minHeight: 600,
+    show: false,
+    icon: path.join(__dirname, 'build', 'icon.ico'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-    },
+      sandbox: true
+    }
   });
+  mainWindow.once('ready-to-show', () => mainWindow.show());
+  mainWindow.loadURL(LOADING_HTML);
 
-  if (isDev) {
-    // Vite dev server (adjust port if yours differs)
-    mainWindow.loadURL('http://localhost:5173');
-    // DevTools auto-open disabled to keep the console clean.
-    // Open manually with Ctrl+Shift+I when you need it.
-    // mainWindow.webContents.openDevTools();
-  } else {
-    // Built React app — extraResources places frontend/dist under resources/,
-    // which is process.resourcesPath when packaged (NOT next to main.js in the asar).
-    const frontendIndex = path.join(process.resourcesPath, 'frontend', 'dist', 'index.html');
-    mainWindow.loadFile(frontendIndex);
+  // Links that open new windows go to the user's browser instead.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  // Keep in-app navigation on our own origin.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const allowed = [`http://127.0.0.1:${backendPort}`, VITE_URL];
+    if (!allowed.some((origin) => url.startsWith(origin))) {
+      event.preventDefault();
+      if (/^https?:\/\//.test(url)) shell.openExternal(url);
+    }
+  });
+  mainWindow.on('closed', () => { mainWindow = null; });
+}
+
+function appUrl() {
+  return isDev ? VITE_URL : `http://127.0.0.1:${backendPort}`;
+}
+
+app.whenReady().then(async () => {
+  if (!app.hasSingleInstanceLock()) return;
+  createWindow();
+  try {
+    await startBackend();
+    if (mainWindow) await mainWindow.loadURL(appUrl());
+  } catch (err) {
+    reportBackendFailure(err.message);
   }
-}
 
-if (gotLock) {
-  app.whenReady().then(() => {
-    startBackend();
-    createWindow();
-
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow();
-    });
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+      mainWindow.loadURL(appUrl());
+    }
   });
-}
+});
+
+app.on('before-quit', (event) => {
+  if (isQuitting) return;
+  isQuitting = true;
+  if (backendProcess) {
+    event.preventDefault();
+    stopBackend().finally(() => app.quit());
+  }
+});
 
 app.on('window-all-closed', () => {
-  isQuitting = true;
-  if (backendProcess) backendProcess.kill();
   if (process.platform !== 'darwin') app.quit();
 });
 
-app.on('before-quit', () => {
-  isQuitting = true;
-  if (backendProcess) backendProcess.kill();
-});
+// ── IPC ──────────────────────────────────────────────────────────────────────
 
-// --- IPC: file creation / save dialog (e.g. for your reports.jsx PDF exports) ---
+// Native Save dialog for exports (PDF/Excel/CSV).
 ipcMain.handle('save-file', async (event, { defaultName, data, filters }) => {
   const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
-    defaultPath: defaultName,
-    filters: filters || [{ name: 'All Files', extensions: ['*'] }],
+    defaultPath: path.basename(String(defaultName || 'export')),
+    filters: filters || [{ name: 'All Files', extensions: ['*'] }]
   });
-
   if (canceled || !filePath) return { success: false };
-
-  // data is expected as a base64 string or plain text
-  const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data, 'base64');
+  const buffer = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'base64');
   fs.writeFileSync(filePath, buffer);
   return { success: true, filePath };
 });
 
-// --- IPC: simple write to a known app folder (e.g. auto-export) ---
+// Writes into Documents/IVVHOA AttendTrack. basename() blocks path traversal
+// (e.g. "..\\..\\Windows\\file").
 ipcMain.handle('write-app-file', async (event, { filename, content }) => {
-  const dir = app.getPath('documents');
-  const filePath = path.join(dir, filename);
+  const dir = path.join(app.getPath('documents'), 'IVVHOA AttendTrack');
+  fs.mkdirSync(dir, { recursive: true });
+  const filePath = path.join(dir, path.basename(String(filename || 'export.txt')));
   fs.writeFileSync(filePath, content);
   return filePath;
 });
 
-// --- IPC: restart the backend process (used after a database import) ---
 ipcMain.handle('restart-backend', async () => {
   await restartBackend();
   return { success: true };
 });
+
+ipcMain.handle('open-data-folder', async () => {
+  await shell.openPath(app.getPath('userData'));
+  return { success: true };
+});
+
+ipcMain.handle('app-info', () => ({
+  version: app.getVersion(),
+  dataPath: app.getPath('userData'),
+  isDev
+}));

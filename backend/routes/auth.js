@@ -1,50 +1,73 @@
 import { Router } from 'express';
-import bcrypt from 'bcryptjs';
 import { User } from '../database/models/User.js';
 import { AuditLog } from '../database/models/AuditLog.js';
-import { issueToken } from '../services/authService.js';
+import {
+  issueToken, publicUser, validatePassword, hashPassword, checkPassword
+} from '../services/authService.js';
 import { authGuard } from '../middleware/authGuard.js';
 import { loginLimiter, registerFailedAttempt } from '../middleware/loginLimiter.js';
+import { rateLimit } from '../middleware/security.js';
+import { roleAllowedHere, wrongPortalMessage } from '../services/portal.js';
 
 const router = Router();
 
-router.post('/login', loginLimiter, (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required.' });
+router.post('/login', rateLimit({ windowMs: 60_000, max: 20 }), loginLimiter, (req, res) => {
+  // "login" is an email address or a username ("email" kept for old clients).
+  const { password } = req.body || {};
+  const login = req.body?.login ?? req.body?.email;
+  if (typeof login !== 'string' || typeof password !== 'string' || !login.trim() || !password) {
+    return res.status(400).json({ error: 'Username or email and password are required.' });
   }
 
-  const user = User.findByEmail(email.toLowerCase().trim());
+  const user = User.findByLogin(login);
   if (!user || !user.is_active) {
-    return res.status(401).json({ error: 'Invalid email or password.' });
+    return res.status(401).json({ error: 'Invalid username/email or password.' });
   }
 
-  const valid = bcrypt.compareSync(password, user.password_hash);
-  if (!valid) {
+  if (!checkPassword(password, user.password_hash)) {
     const { locked } = registerFailedAttempt(user);
     if (locked) {
       AuditLog.record({ userId: user.id, action: 'account_locked', targetType: 'user', targetId: user.id });
       return res.status(423).json({ error: 'Too many failed attempts. Account locked for 15 minutes.' });
     }
-    return res.status(401).json({ error: 'Invalid email or password.' });
+    return res.status(401).json({ error: 'Invalid username/email or password.' });
   }
 
-  User.resetFailedAttempts(user.id);
-  const token = issueToken(user);
-  AuditLog.record({ userId: user.id, action: 'login', targetType: 'user', targetId: user.id });
+  // Checked after the password, so the message never reveals which
+  // accounts exist to someone who doesn't know the password.
+  if (!roleAllowedHere(user.role)) {
+    return res.status(403).json({ error: wrongPortalMessage(user.role), code: 'WRONG_PORTAL' });
+  }
 
-  res.json({
-    token,
-    user: { id: user.id, email: user.email, role: user.role, memberId: user.member_id }
-  });
+  User.recordLogin(user.id);
+  AuditLog.record({ userId: user.id, action: 'login', targetType: 'user', targetId: user.id });
+  res.json({ token: issueToken(user), user: publicUser(user) });
 });
 
 router.get('/me', authGuard, (req, res) => {
   res.json({ user: req.user });
 });
 
+router.post('/change-password', authGuard, (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  const user = User.findById(req.user.id);
+  if (typeof currentPassword !== 'string' || !checkPassword(currentPassword, user.password_hash)) {
+    return res.status(400).json({ error: 'Current password is incorrect.' });
+  }
+  const problem = validatePassword(newPassword);
+  if (problem) return res.status(400).json({ error: problem });
+  if (currentPassword === newPassword) {
+    return res.status(400).json({ error: 'Choose a password different from the current one.' });
+  }
+
+  User.updatePassword(user.id, hashPassword(newPassword), { mustChange: false });
+  AuditLog.record({ userId: user.id, action: 'password_changed', targetType: 'user', targetId: user.id });
+  const updated = User.findById(user.id);
+  res.json({ token: issueToken(updated), user: publicUser(updated) });
+});
+
 router.post('/logout', authGuard, (req, res) => {
-  // JWTs are stateless; logout is handled client-side by discarding the token.
+  // JWTs are stateless; the client discards the token.
   AuditLog.record({ userId: req.user.id, action: 'logout', targetType: 'user', targetId: req.user.id });
   res.json({ message: 'Logged out.' });
 });

@@ -33,6 +33,12 @@ export function cacheFontSize(sizePx) {
 export function initFontSize(api) {
   const cached = getCachedFontSize();
   if (cached) applyFontSize(cached);
+  // Settings require a session; before login the cached size is enough.
+  try {
+    if (!localStorage.getItem('ivgva_token')) return;
+  } catch {
+    return;
+  }
 
   api.getSettings()
     .then((d) => {

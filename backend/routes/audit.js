@@ -5,9 +5,7 @@ import { roleCheck } from '../middleware/roleCheck.js';
 
 const router = Router();
 router.use(authGuard);
-// Read-only audit trail — secretaries can view it, but only admins exist
-// as write paths here anyway since the router exposes no mutations.
-router.use(roleCheck(['admin', 'secretary']));
+router.use(roleCheck(['admin']));
 
 router.get('/', (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 200, 1000);

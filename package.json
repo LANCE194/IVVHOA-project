@@ -1,20 +1,23 @@
 {
   "name": "ivvhoa-attendtrack-desktop",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "main": "main.js",
   "scripts": {
-    "dev:vite": "cd frontend && npm run dev",
-    "dev:electron": "wait-on http://localhost:5173 && electron .",
-    "dev": "concurrently \"npm run dev:vite\" \"npm run dev:electron\"",
-    "build:frontend": "cd frontend && npm run build",
-    "build:electron": "npm run build:frontend && electron-builder"
+    "setup": "npm install && npm install --prefix backend && npm install --prefix frontend",
+    "dev": "concurrently -k -n web,desktop -c green,cyan \"npm run dev --prefix frontend\" \"wait-on http://localhost:5173 && electron .\"",
+    "dev:web": "concurrently -k -n api,web -c yellow,green \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
+    "build": "npm run build --prefix frontend",
+    "start": "electron .",
+    "start:web": "npm run build && node backend/server.js",
+    "test": "npm test --prefix backend && npm test --prefix frontend",
+    "dist:win": "npm run build && electron-builder --win",
+    "build:electron": "npm run dist:win"
   },
   "devDependencies": {
     "concurrently": "^8.2.2",
     "electron": "^31.0.0",
     "electron-builder": "24.13.3",
-    "vite": "^8.3.0",
     "wait-on": "^7.2.0"
   },
   "build": {
@@ -43,8 +46,19 @@
           "!database/*.db",
           "!database/*.db-shm",
           "!database/*.db-wal",
-          "!storage",
-          "!vitest.config.js"
+          "!storage/**",
+          "!tests/**",
+          "!**/__tests__/**",
+          "!database/test/**",
+          "!vitest.config.js",
+          "!node_modules/vitest/**",
+          "!node_modules/@vitest/**",
+          "!node_modules/vite/**",
+          "!node_modules/vite-node/**",
+          "!node_modules/esbuild/**",
+          "!node_modules/@esbuild/**",
+          "!node_modules/rollup/**",
+          "!node_modules/@rollup/**"
         ]
       }
     ],
@@ -65,9 +79,5 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     }
-  },
-  "dependencies": {
-    "docx": "^9.7.1",
-    "xlsx": "^0.18.5"
   }
 }

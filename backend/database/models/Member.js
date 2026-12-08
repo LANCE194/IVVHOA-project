@@ -1,12 +1,12 @@
 import { db } from '../db.js';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 
 // Returns [{ table, column }] for every table that has a foreign key
 // column pointing directly at `targetTable`'s primary key.
 function findChildTables(targetTable) {
   const tables = db.prepare(`
     SELECT name FROM sqlite_master WHERE type = 'table' AND name != ?
-  `).all(targetTable);
+  `).all(targetTable).filter(({ name }) => !name.startsWith('sqlite_') && !name.startsWith('_'));
 
   const children = [];
   for (const { name } of tables) {
@@ -79,6 +79,12 @@ export const Member = {
     return this.findById(id);
   },
   remove(id) {
+    return db.transaction(() => this._remove(id))();
+  },
+  _remove(id) {
+    // Login accounts aren't FK-linked to members; unlink and disable them.
+    db.prepare(`UPDATE users SET member_id = NULL, is_active = 0, updated_at = datetime('now')
+                WHERE member_id = ? AND role = 'member'`).run(id);
     // members.qr_code_id points at qr_codes.id, while qr_codes.member_id
     // points back at members.id — a circular FK pair. If we cascade into
     // qr_codes first (as a table referencing members), SQLite's
@@ -97,6 +103,11 @@ export const Member = {
   // child table's rows for the whole members set (not just one id), then
   // wipe members itself. No undo.
   deleteAll() {
+    return db.transaction(() => this._deleteAll())();
+  },
+  _deleteAll() {
+    db.prepare(`UPDATE users SET member_id = NULL, is_active = 0, updated_at = datetime('now')
+                WHERE member_id IS NOT NULL AND role = 'member'`).run();
     db.prepare('UPDATE members SET qr_code_id = NULL').run();
 
     for (const child of findChildTables('members')) {

@@ -5,7 +5,7 @@ import logo from '../assets/village-removebg-preview.png';
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -14,8 +14,8 @@ export default function ForgotPassword() {
     setError(null);
     setLoading(true);
     try {
-      await api.forgotPassword(email);
-      setSent(true);
+      const res = await api.forgotPassword(email);
+      setSent(res.message || 'If that email is registered, a reset link has been sent. Check your inbox.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -43,7 +43,7 @@ export default function ForgotPassword() {
           {sent ? (
             <div>
               <p style={{ fontSize: 14, color: 'var(--ivgva-navy)', lineHeight: 1.6, marginBottom: 24 }}>
-                If that email is registered, a reset link has been sent. Check your inbox.
+                {sent}
               </p>
               <div style={{ textAlign: 'center' }}>
                 <Link to="/login" style={{ color: 'var(--ivgva-blue)', fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>

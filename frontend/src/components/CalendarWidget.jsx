@@ -15,7 +15,7 @@ export default function CalendarWidget({ sessions = [] }) {
             {s.name}
           </strong>
           <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--ivgva-gray)', fontFamily: 'var(--font-body)' }}>
-            {new Date(s.scheduled_start).toLocaleDateString()}
+            {new Date(s.scheduled_start).toLocaleString()}
             {s.location ? ` · ${s.location}` : ''}
           </p>
         </div>

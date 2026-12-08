@@ -1,9 +1,14 @@
 # Archive Policy — IVGVA AttendTrack
 
-The Archive page is a file vault for reports.
-
 ## What gets archived
-Every Reports download (Attendance, Penalties, Contributions, Combined — csv, pdf, excel, word) is automatically saved to the Archive with Download and Delete. Old files can also be imported manually for safekeeping.
+Only **closed** sessions can be archived. Open or pending sessions cannot be archived.
 
-## Session archiving
-Session Archived Events were removed. Closed sessions stay in the event list and Dashboard history — nothing is hidden or moved.
+## When sessions are archived
+- **Manually**: Admin can archive any closed session immediately from the Archive page.
+- **Automatically**: The `Run Auto-Archive` button moves all closed sessions older than `ARCHIVE_AFTER_DAYS` (default 90 days) to the archive in one step. This can also be wired to a scheduled task (cron job) if needed.
+
+## What archiving does
+Archived sessions are hidden from the active Dashboard and session list to keep the interface fast and clean. All attendance records, penalties, and guest logs for the session are preserved in the database — nothing is deleted.
+
+## Restoring a session
+Any archived session can be restored to the active view from the Archive page. After restoration it appears again in the session list and Dashboard.

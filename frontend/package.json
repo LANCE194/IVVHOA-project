@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "docx": "^9.16.2",
     "exceljs": "^4.4.0",
     "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
@@ -17,8 +18,9 @@
     "jszip": "^3.10.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.2",
-    "recharts": "^2.12.7"
+    "react-router-dom": "^7.18.7",
+    "recharts": "^2.12.7",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.4.8",
@@ -27,6 +29,6 @@
     "@vitejs/plugin-react": "^4.3.1",
     "jsdom": "^24.1.1",
     "vite": "^5.4.6",
-    "vitest": "file:vitest-1.6.0.tgz"
+    "vitest": "^3.2.7"
   }
 }

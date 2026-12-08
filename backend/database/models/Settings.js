@@ -14,6 +14,9 @@ const DEFAULTS = {
   email_port: '',
   email_user: '',
   email_pass: '',
+  email_from: '',
+  email_secure: 'false',
+  app_public_url: '',
   sms_enabled: 'false',
   sms_provider: '',
   sms_api_key: '',
@@ -33,6 +36,13 @@ export const Settings = {
   get(key) {
     const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
     return row ? row.value : DEFAULTS[key];
+  },
+
+  // The saved value only (undefined when never set), so callers can fall back
+  // to environment variables instead of the built-in default.
+  getStored(key) {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+    return row ? row.value : undefined;
   },
 
   setMany(entries, updatedBy) {

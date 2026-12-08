@@ -109,7 +109,7 @@
   /* Legacy alias kept so older var(--ivgva-muted) references don't break */
   --ivgva-muted: #B3A68F;
   --ivgva-green: #0A9D23;
-  --ivgva-green-dark: #2A2318;
+  --ivgva-green-dark: #16A34A; /* positive figures / "present"; must read on the dark surface */
   --ivgva-red: #CE261E;
 
   /* Radius */
@@ -331,53 +331,6 @@ h3 {
   color: var(--ivgva-white);
   cursor: pointer;
   box-shadow: 0 0 0 1px rgba(227, 127, 28, 0.3);
-}
-
-/* ---------- Small Buttons ---------- */
-.btn-sm {
-  font-family: var(--font-display);
-  font-size: 0.85em;
-  font-weight: 600;
-  line-height: 1.4;
-  padding: 5px 12px;
-  border-radius: var(--ivgva-radius-md);
-  border: 1px solid var(--ivgva-border);
-  background: var(--ivgva-panel-muted);
-  color: var(--ivgva-navy);
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.btn-sm:hover {
-  background-color: var(--ivgva-panel-hover);
-  border-color: var(--ivgva-border-strong);
-}
-
-.btn-sm:active {
-  background-color: var(--ivgva-surface-muted);
-}
-
-.btn-danger-sm {
-  font-family: var(--font-display);
-  font-size: 0.85em;
-  font-weight: 600;
-  line-height: 1.4;
-  padding: 5px 12px;
-  border-radius: var(--ivgva-radius-md);
-  border: 1px solid var(--ivgva-magenta-focus);
-  background: var(--ivgva-magenta-focus);
-  color: var(--ivgva-magenta);
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
-}
-
-.btn-danger-sm:hover {
-  background-color: rgba(206, 38, 30, 0.35);
-  border-color: var(--ivgva-magenta);
-}
-
-.btn-danger-sm:active {
-  background-color: rgba(206, 38, 30, 0.45);
 }
 
 /* ---------- Inputs ---------- */
@@ -779,48 +732,4 @@ label {
     padding: var(--space-4);
     width: 100%;
   }
-}
-
-/* ============================================================
-   Loading Screen — shown while app initializes
-   ============================================================ */
-
-.loading-overlay {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: var(--ivgva-bg-3);
-  z-index: 9999;
-}
-
-.loading-logo {
-  width: 160px;
-  height: 160px;
-  object-fit: contain;
-  margin-bottom: var(--space-6);
-}
-
-.loading-title {
-  font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 2px;
-  color: var(--ivgva-navy);
-  margin-bottom: var(--space-8);
-}
-
-.loading-spinner {
-  width: 44px;
-  height: 44px;
-  border: 4px solid var(--ivgva-border-strong);
-  border-top-color: var(--ivgva-purple);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
 }

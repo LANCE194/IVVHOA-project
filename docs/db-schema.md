@@ -42,10 +42,10 @@ Each payment made against a penalty.
 - `amount` · `method` (cash/gcash/bank_transfer/check/other)
 - `reference_no` · `paid_at` · `recorded_by` → users.id · `notes`
 
-## archive_files
-Archived report file vault (the session `archives` table was removed in `028_drop_session_archives.sql`).
-- `id` · `original_name` · `stored_name` · `mime_type` · `size`
-- `uploaded_by` → users.id · `label` · `uploaded_at`
+## archives
+Archived sessions kept out of the active dashboard.
+- `id` · `session_id` → sessions.id · `archived_at` · `archived_by` → users.id
+- `reason` (auto/manual) · `restored_at` · `restored_by` → users.id
 
 ## certificates
 Certificate generation log.

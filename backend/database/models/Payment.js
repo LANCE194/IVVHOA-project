@@ -1,5 +1,5 @@
 import { db } from '../db.js';
-import { v4 as uuid } from 'uuid';
+import { randomUUID as uuid } from 'crypto';
 
 export const Payment = {
   findById(id) {

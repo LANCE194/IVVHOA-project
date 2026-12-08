@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api/client.js';
-import { useAuth } from '../context/AuthContext.jsx';
-import { isAdmin } from '../utils/permissions.js';
+import { Link } from 'react-router-dom';
 import { FONT_SIZE_PRESETS, applyFontSize, cacheFontSize } from '../fontSize.js';
+import CloudSyncCard from '../components/CloudSyncCard.jsx';
+import StorageCard from '../components/StorageCard.jsx';
+import MessagingCard from '../components/MessagingCard.jsx';
+
+const PAGE_KEYS = ['penalty_late_amount', 'penalty_absent_amount', 'penalty_currency', 'session_timeout_minutes', 'ui_font_size'];
 
 export default function Settings() {
-  const { user } = useAuth();
-  const admin = isAdmin(user);
-  const canEditFontSize = admin || user?.role === 'secretary' || user?.role === 'treasurer';
   const [values, setValues] = useState(null);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -48,7 +49,9 @@ export default function Settings() {
     setSaving(true);
     setError(null);
     try {
-      const { settings } = await api.updateSettings(values);
+      // Only the fields this page edits; the Email & SMS card saves its own.
+      const own = Object.fromEntries(PAGE_KEYS.map((k) => [k, values[k]]).filter(([, v]) => v !== undefined));
+      const { settings } = await api.updateSettings(own);
       setValues(settings);
       if (settings.ui_font_size) {
         applyFontSize(settings.ui_font_size);
@@ -71,17 +74,10 @@ export default function Settings() {
     <div style={{ padding: 24, maxWidth: 700, margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <h1 style={{ margin: 0 }}>Settings</h1>
-        {canEditFontSize && (
-          <button className="btn" onClick={handleSave} disabled={saving}>
-            {saving ? 'Saving…' : 'Save Changes'}
-          </button>
-        )}
+        <button className="btn" onClick={handleSave} disabled={saving}>
+          {saving ? 'Saving…' : 'Save Changes'}
+        </button>
       </div>
-      {!canEditFontSize && (
-        <p style={{ color: 'var(--ivgva-muted)', fontSize: 13 }}>
-          View only — you do not have permission to change settings.
-        </p>
-      )}
       <p style={{ color: 'var(--ivgva-muted)', fontSize: 14 }}>
         Changes take effect immediately — no server restart needed.
       </p>
@@ -104,12 +100,46 @@ export default function Settings() {
               type={field.type}
               value={values[field.key] ?? ''}
               onChange={(e) => set(field.key, e.target.value)}
-              disabled={!admin}
               style={{ maxWidth: 260 }}
             />
           </div>
         ))}
       </div>
+
+      {/* Security */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h3 style={{ marginTop: 0 }}>Security</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 14, gap: 12 }}>
+          <span>
+            <span style={{ fontWeight: 600, display: 'block' }}>Sign out after inactivity (minutes)</span>
+            <span style={{ fontSize: 12, color: 'var(--ivgva-muted)' }}>For shared computers. 0 turns it off. The Live Attendance screen never signs out.</span>
+          </span>
+          <input
+            className="input"
+            type="number"
+            min="0"
+            value={values.session_timeout_minutes ?? '30'}
+            onChange={(e) => set('session_timeout_minutes', e.target.value)}
+            style={{ maxWidth: 120 }}
+          />
+        </div>
+      </div>
+
+      {/* Accounts */}
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h3 style={{ marginTop: 0 }}>Accounts</h3>
+        <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: 0 }}>
+          Create logins for the secretary, treasurer and members, reset passwords or disable accounts.
+        </p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link to="/users" className="btn" style={{ textDecoration: 'none' }}>Manage user accounts</Link>
+          <Link to="/change-password" className="btn-outline" style={{ textDecoration: 'none' }}>Change my password</Link>
+        </div>
+      </div>
+
+      <MessagingCard />
+      <CloudSyncCard />
+      <StorageCard />
 
       {/* Display */}
       <div className="card" style={{ marginBottom: 16 }}>
@@ -125,7 +155,6 @@ export default function Settings() {
                   className={isActive ? 'btn-active' : 'btn-outline'}
                   title={preset.title}
                   onClick={() => handleFontSize(preset.value)}
-                  disabled={!canEditFontSize}
                   style={{ minWidth: 56, textAlign: 'center' }}
                 >
                   {preset.label}

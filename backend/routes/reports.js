@@ -1,12 +1,13 @@
 import { Router } from 'express';
 import { db } from '../database/db.js';
 import { exportService } from '../services/exportService.js';
+import { endOfDay } from '../utils/time.js';
 import { authGuard } from '../middleware/authGuard.js';
 import { roleCheck } from '../middleware/roleCheck.js';
 
 const router = Router();
 router.use(authGuard);
-router.use(roleCheck(['admin', 'treasurer', 'secretary']));
+router.use(roleCheck(['admin', 'treasurer']));
 
 router.get('/attendance', (req, res) => {
   const { sessionId, from, to, memberId } = req.query;
@@ -21,7 +22,7 @@ router.get('/attendance', (req, res) => {
   if (sessionId) { query += ' AND a.session_id = ?'; params.push(sessionId); }
   if (memberId) { query += ' AND a.member_id = ?'; params.push(memberId); }
   if (from) { query += ' AND a.created_at >= ?'; params.push(from); }
-  if (to) { query += ' AND a.created_at <= ?'; params.push(to); }
+  if (to) { query += ' AND a.created_at <= ?'; params.push(endOfDay(to)); }
   query += ' ORDER BY a.created_at DESC';
 
   const rows = db.prepare(query).all(...params);
@@ -74,39 +75,6 @@ router.get('/attendance', (req, res) => {
   res.json({ attendance: rows });
 });
 
-router.get('/contributions', (req, res) => {
-  const { from, to, purpose } = req.query;
-  let query = `
-    SELECT c.*, m.full_name
-    FROM contributions c
-    JOIN members m ON m.id = c.member_id
-    WHERE c.voided = 0
-  `;
-  const params = [];
-  if (from) { query += ' AND c.created_at >= ?'; params.push(from); }
-  if (to) { query += ' AND c.created_at <= ?'; params.push(to); }
-  if (purpose) { query += ' AND c.purpose = ?'; params.push(purpose); }
-  query += ' ORDER BY c.created_at DESC';
-
-  const rows = db.prepare(query).all(...params);
-
-  if (req.query.format === 'csv') {
-    const csv = exportService.toCsv(rows, [
-      { key: 'full_name', label: 'Member' },
-      { key: 'purpose', label: 'Purpose' },
-      { key: 'amount', label: 'Amount' },
-      { key: 'method', label: 'Method' },
-      { key: 'reference_no', label: 'Reference No' },
-      { key: 'created_at', label: 'Date' }
-    ]);
-    res.setHeader('Content-Type', 'text/csv');
-    res.setHeader('Content-Disposition', 'attachment; filename="contributions-report.csv"');
-    return res.send(csv);
-  }
-
-  res.json({ contributions: rows });
-});
-
 router.get('/penalties', (req, res) => {
   const { sessionId, memberId, from, to } = req.query;
   let query = `
@@ -125,7 +93,7 @@ router.get('/penalties', (req, res) => {
   }
   if (memberId) { query += ' AND p.member_id = ?'; params.push(memberId); }
   if (from) { query += ' AND p.created_at >= ?'; params.push(from); }
-  if (to) { query += ' AND p.created_at <= ?'; params.push(to); }
+  if (to) { query += ' AND p.created_at <= ?'; params.push(endOfDay(to)); }
   query += ' ORDER BY p.created_at DESC';
 
   const rows = db.prepare(query).all(...params);
@@ -135,6 +103,8 @@ router.get('/penalties', (req, res) => {
       { key: 'full_name', label: 'Member' },
       { key: 'reason', label: 'Reason' },
       { key: 'amount', label: 'Amount' },
+      { key: 'amount_paid', label: 'Paid' },
+      { key: 'status', label: 'Status' },
       { key: 'created_at', label: 'Charged On' },
       { key: 'session_name', label: 'Event' }
     ]);
