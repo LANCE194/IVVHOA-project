@@ -99,6 +99,9 @@ export default function Penalties() {
   const [error, setError] = useState(null);
   const [activePenalty, setActivePenalty] = useState(null);
   const [confirmRemovePenalty, setConfirmRemovePenalty] = useState(null);
+  const [waiving, setWaiving] = useState(null);
+  const [waiveReason, setWaiveReason] = useState("");
+  const [waiveBusy, setWaiveBusy] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [showingAbsences, setShowingAbsences] = useState(false);
   const [query, setQuery] = useState("");
@@ -204,6 +207,7 @@ export default function Penalties() {
             <option value="unpaid">Unpaid</option>
             <option value="partial">Partial</option>
             <option value="paid">Paid</option>
+            <option value="waived">Waived</option>
           </StyledSelect>
         </div>
       </div>
@@ -265,6 +269,16 @@ export default function Penalties() {
                             onClick={() => setActivePenalty(p)}
                           >
                             Pay
+                          </button>
+                        )}
+                        {actions.canPay && p.status === "unpaid" && (
+                          <button
+                            className="btn-outline"
+                            style={{ padding: "0.2em 0.7em", fontSize: "0.857em", flexShrink: 0 }}
+                            onClick={() => { setWaiving(p); setWaiveReason(""); }}
+                            title="Excuse this penalty (e.g. approved absence)"
+                          >
+                            Waive
                           </button>
                         )}
                         {actions.canRemove && (
@@ -330,6 +344,42 @@ export default function Penalties() {
             }
           }}
         />
+      )}
+
+      {waiving && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: 16 }}
+          onMouseDown={(e) => e.target === e.currentTarget && !waiveBusy && setWaiving(null)}>
+          <form
+            className="card"
+            style={{ width: "min(440px, 100%)", margin: 0 }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!waiveReason.trim()) return;
+              setWaiveBusy(true);
+              setError(null);
+              try {
+                await api.waivePenalty(waiving.id, waiveReason.trim());
+                setWaiving(null);
+                await load();
+              } catch (err) {
+                setError(err.message);
+              } finally {
+                setWaiveBusy(false);
+              }
+            }}
+          >
+            <h3 style={{ marginTop: 0 }}>Waive penalty</h3>
+            <p style={{ fontSize: 13, color: "var(--ivgva-muted)" }}>
+              Excuse the ₱{waiving.amount} penalty for {waiving.fullName}. The reason is saved in the audit log.
+            </p>
+            <textarea className="input" rows={3} autoFocus maxLength={500} placeholder="Reason (e.g. approved leave, medical certificate)"
+              value={waiveReason} onChange={(e) => setWaiveReason(e.target.value)} style={{ width: "100%", resize: "vertical" }} />
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 12 }}>
+              <button type="button" className="btn-outline" onClick={() => setWaiving(null)} disabled={waiveBusy}>Cancel</button>
+              <button type="submit" className="btn" disabled={waiveBusy || !waiveReason.trim()}>{waiveBusy ? "Saving…" : "Waive penalty"}</button>
+            </div>
+          </form>
+        </div>
       )}
 
       {showingAbsences && (

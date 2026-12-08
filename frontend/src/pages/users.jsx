@@ -161,7 +161,7 @@ export default function Users() {
           temporary passwords are shown only this once. Members choose their own password at first sign-in.
           {!siteUrl && (
             <p style={{ fontSize: 12, color: 'var(--ivgva-muted)', margin: '6px 0 0' }}>
-              Tip: set the member website address under Settings → Email & SMS so it's printed on the slips.
+              Tip: set the member website address under Settings → Email so it's printed on the slips.
             </p>
           )}
           <div style={{ display: 'flex', gap: 8, margin: '10px 0' }}>

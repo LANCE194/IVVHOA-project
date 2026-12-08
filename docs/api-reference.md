@@ -48,7 +48,7 @@ Role badges: **A** = Admin only · **AS** = Admin + Secretary · **M** = Member 
 | GET | /qrcodes/member/:id | A | Get active QR code for a member |
 | POST | /qrcodes/member/:id/generate | A | Generate first QR code |
 | POST | /qrcodes/member/:id/renew | A | Deactivate old QR; issue new one |
-| POST | /qr-delivery/member/:id | A | Send QR via `{ channel: 'email'|'sms' }` |
+| POST | /qr-delivery/member/:id | A | Send QR via `{ channel: 'email'|'messenger' }` |
 
 ## Payments & Penalties
 | Method | Path | Role | Description |
@@ -98,7 +98,10 @@ Role badges: **A** = Admin only · **AS** = Admin + Secretary · **M** = Member 
 ## Notifications
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| POST | /notifications/sms | A | Send SMS `{ memberIds: [], message }` |
+| GET | /notifications/status | A | `{ email, messenger: true }` |
+| POST | /notifications/test-email | A | `{ to }` — send a test email |
+
+SMS was removed in 1.3 — use the Messenger below.
 
 ## Guests
 | Method | Path | Role | Description |
@@ -151,8 +154,6 @@ Role badges: **A** = Admin only · **AS** = Admin + Secretary · **M** = Member 
 
 | `GET /api/members/import/template` | admin | CSV template for the member import |
 | `POST /api/members/import[?dryRun=true]` | admin | multipart `file` (CSV/XLSX). Dry run returns the per-row plan (`create`/`skip`/`error`); otherwise imports and returns counts |
-| `GET /api/notifications/status` | admin | `{ email, sms }` — whether each channel is configured |
-| `POST /api/notifications/test-email` / `test-sms` | admin | `{ to }` — send a test message |
 | `POST /api/qr-delivery/all` | admin | Email every active member with an email address their QR pass → `{ eligible, sent, failures }` |
 
 | `POST /api/auth/login` | public | `{ login, password }` — `login` is a username or an email (`email` still accepted) |
@@ -164,4 +165,38 @@ either get a username generated from the member's name.
 
 Changed: `GET /api/backup/list` now returns `{ backups: [{ name, size, createdAt }], folder }`;
 `/api/backup/export` and `/import` include only permanent data tables; `GET /api/settings` omits
-SMTP/SMS credentials for non-admins and is readable by treasurers.
+SMTP credentials for non-admins and is readable by treasurers.
+
+
+---
+
+## Added in 1.3 (2026-12-09) — Messenger, security
+
+All under `/api/messenger`, for every signed-in role (members on the website, officers on the desktop).
+`:id` of a conversation is `everyone`, `dm:<userA>:<userB>` or a group id.
+
+| Method & path | Purpose |
+|---|---|
+| `GET /poll?since=<seq>` | `{ seq, changed, unread }` — cheap change check (clients poll every 2.5 s in a chat, 8 s otherwise) |
+| `GET /unread` | `{ unread }` total unread messages (muted chats excluded) |
+| `GET /contacts` | People you can chat with |
+| `GET /reactions` | Allowed reaction emoji and limits (`maxFileBytes`, `maxFiles`, `maxBody`) |
+| `GET /conversations` | Your chats with last message and unread count |
+| `POST /conversations` | `{ type:'direct', userId }` or `{ type:'group', name, userIds }` |
+| `GET/PATCH/DELETE /conversations/:id` | Details + participants / `{ name?, onlyAdminsPost?, muted? }` / delete group (owner, president) |
+| `POST /conversations/:id/read`, `/clear` | Mark read / delete chat history for me |
+| `POST /conversations/:id/members`, `DELETE …/members/:userId`, `PUT …/members/:userId/role` | Add people / remove or leave / `{ role:'admin'\|'member' }` |
+| `GET /conversations/:id/messages?before=&limit=` | Page of messages (newest last) |
+| `GET /conversations/:id/pinned`, `/search?q=`, `/files` | Pinned messages, search, shared files |
+| `POST /conversations/:id/messages` | multipart: `body`, `replyToId?`, `files[]` (≤10 × 10 MB) |
+| `PATCH /messages/:id` | Edit `{ body }` (sender only; marked edited) |
+| `POST /messages/:id/unsend` \| `remove` \| `hide` | Unsend for everyone (sender) / remove (moderator) / delete for me |
+| `POST /messages/:id/pin` \| `unpin` \| `react` \| `forward` | `react { emoji }` toggles; `forward { conversationIds: [] }` |
+| `GET /files/:fileId[?download=1]` | Attachment (members of the chat only; sandboxed, `nosniff`) |
+
+Also new: `POST /api/qr-delivery/all-messenger` (admin) sends every member with a login their QR pass in a direct
+chat; `DELETE /api/archive/:archiveId` (admin, backup taken first); `GET /api/attendance/member/:memberId` is now
+open to admin, secretary and treasurer. `POST /payments/penalties/:id/waive` requires `{ reason }` and refuses paid
+penalties. Removed: `/api/notifications/sms`, `/test-sms`, `qr-delivery` channel `sms`. `GET /api/settings`
+returns only display settings (an allow-list) to non-admins. All `/api` responses are `Cache-Control: no-store`
+and rate limited (`API_RATE_LIMIT`, default 900 requests/minute per IP).

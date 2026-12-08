@@ -17,10 +17,6 @@ const DEFAULTS = {
   email_from: '',
   email_secure: 'false',
   app_public_url: '',
-  sms_enabled: 'false',
-  sms_provider: '',
-  sms_api_key: '',
-  sms_sender_id: '',
   archive_after_days: '90',
   ui_font_size: '14'
 };

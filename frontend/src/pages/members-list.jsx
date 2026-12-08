@@ -56,6 +56,21 @@ export default function MembersList() {
     }
   }
 
+  async function handleMessengerAllQr() {
+    if (!window.confirm('Send every member who has a member login their QR pass as a Messenger chat message?')) return;
+    setEmailingQr(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const r = await api.messengerQrAll();
+      setNotice(`Sent ${r.sent} of ${r.eligible} QR pass(es) through Messenger.${r.failures.length ? ` ${r.failures[0].reason}` : ''}${r.eligible === 0 ? ' Create member logins first (User Accounts).' : ''}`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setEmailingQr(false);
+    }
+  }
+
   async function load() {
     try {
       const { members } = await api.listMembers();
@@ -193,7 +208,7 @@ export default function MembersList() {
          <span style={{fontSize: 13, color: 'var(--ivgva-muted)' }}>{filteredMembers.length} member(s)</span>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          {members.length > 0 && (
+          {isAdmin && members.length > 0 && (
             <button
               className="btn-outline"
               onClick={handlePrintAllQr}
@@ -202,7 +217,7 @@ export default function MembersList() {
               {loadingAll ? 'Loading…' : 'Print All QR Codes'}
             </button>
           )}
-          {members.length > 0 && (
+          {isAdmin && members.length > 0 && (
             <button
               className="btn-outline"
               style={{ color: 'var(--ivgva-red)', borderColor: 'var(--ivgva-red)' }}
@@ -217,14 +232,21 @@ export default function MembersList() {
               {emailingQr ? 'Sending…' : 'Email QR Passes'}
             </button>
           )}
+          {isAdmin && members.length > 0 && (
+            <button className="btn-outline" onClick={handleMessengerAllQr} disabled={emailingQr}>
+              {emailingQr ? 'Sending…' : 'Send QR Passes via Messenger'}
+            </button>
+          )}
           {isAdmin && (
             <button className="btn-outline" onClick={() => setShowImport(true)}>
               Import from Excel/CSV
             </button>
           )}
-          <button className="btn" onClick={() => setShowAddMember(true)}>
-            + Add Member
-          </button>
+          {isAdmin && (
+            <button className="btn" onClick={() => setShowAddMember(true)}>
+              + Add Member
+            </button>
+          )}
         </div>
       </div>
 
@@ -314,12 +336,15 @@ export default function MembersList() {
                 </td>
                 <td>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>
-                    <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => handleViewQr(m)}>
-                      QR View
-                    </button>
+                    {isAdmin && (
+                      <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => handleViewQr(m)}>
+                        QR View
+                      </button>
+                    )}
                     <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => setViewProfileId(m.id)}>
                       View Profile
                     </button>
+                    {isAdmin && (<>
                     <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => setEditingMember(m)}>
                       Edit
                     </button>
@@ -338,6 +363,7 @@ export default function MembersList() {
                       title="Delete Member"
                       message={`Permanently delete "${m.full_name}"? This also deletes their attendance, penalties, and QR codes. This cannot be undone.`}
                     />
+                    </>)}
                   </div>
                 </td>
               </tr>

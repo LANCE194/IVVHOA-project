@@ -30,10 +30,10 @@ of data through **Turso**:
 
 1. **Turso database** (free tier is plenty) — at turso.tech or with the CLI:
    `turso db create ivvhoa`, then `turso db show ivvhoa --url` and `turso db tokens create ivvhoa`.
-2. **Desktop app on the officers' PC** — run `dist\IVVHOA AttendTrack Setup 1.2.0.exe`. An existing installation
+2. **Desktop app on the officers' PC** — run `dist\IVVHOA AttendTrack Setup 1.3.0.exe`. An existing installation
    is upgraded in place and its members are carried over. Sign in, then:
    * **Settings → Cloud Sync → Connect to Turso** (URL + token). The desktop uploads all data.
-   * **Settings → Email & SMS → Member website address** (the URL from step 3) — printed on sign-in slips.
+   * **Settings → Email & Messenger → Member website address** (the URL from step 3) — printed on sign-in slips.
    * **Settings → User Accounts → Create member logins** → **Print sign-in slips** and hand them out.
 3. **Member website** — deploy this repo's `Dockerfile` (on Render: *New → Blueprint*, it reads `render.yaml`) with:
    `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `JWT_SECRET` (any long random string) and `APP_BASE_URL`
@@ -122,21 +122,66 @@ turso db tokens create ivvhoa
 ```
 Use the **same** Turso database on every desktop and on the website. Without it, the app runs local-only.
 
-## Email & SMS
-Set up in **Settings → Email & SMS** (or the `EMAIL_*` / `SMS_*` variables in `backend/.env.example`):
+## Messenger (replaces SMS)
+Built-in chat for every account, on the desktop app and the website alike (it travels through the same Turso sync,
+no SMS provider or load needed). Officers open **Messages**, members open **Chat**.
+* **IVVHOA Everyone** — one channel that reaches every account. Officers can pin; the president and secretary
+  can remove posts; the president can switch it to *only officers can post* (announcements).
+* **Direct chats and groups** — anyone can start a chat or create a group; the group owner/admins add and remove
+  people, rename, make admins and can limit posting to admins.
+* **Per message** — reply, react, edit (marked "edited"), copy, forward, pin (up to 50 per chat), *Unsend* (removes it for
+  everyone, including its files), *Remove* (moderators) and *Delete for me*. Chats can be muted, cleared for
+  yourself, searched, and have Pinned / Files tabs. "Seen" shows under your latest read message in direct chats.
+* **Files** — up to 10 files per message, 10 MB each (photos, video, audio, PDF, Office, ZIP, …). Programs,
+  scripts, HTML and SVG are refused. Paste or drag files into the message box.
+* **QR passes** — *Send via Messenger* on a member, or *Send QR Passes via Messenger* for everyone with a login.
+* Privacy: nobody, the president included, can open a direct chat or group they are not in.
+
+## Email
+Set up in **Settings → Email & Messenger** (or the `EMAIL_*` variables in `backend/.env.example`):
 * **Email (SMTP)** — password-reset links and members' QR passes. Gmail works with an App Password
   (smtp.gmail.com, port 587). Use *Send test email* after saving.
-* **SMS (Semaphore)** — Philippine SMS gateway for announcements; needs a Semaphore API key.
 * Without email, “Forgot password” tells the user to ask the admin, who resets it under User Accounts.
 
 Officer sessions sign out after 30 minutes of inactivity (Settings → Security; 0 turns it off). The Live Attendance
 scanning screen never signs out.
 
+### Data safety (logout, refresh, crash)
+* **Saved data** is written to disk before the app answers (SQLite WAL, `synchronous=FULL`), so a crash or power cut
+  right after saving loses nothing. Changes waiting to upload sit in the database and go to Turso after a restart.
+* **Website:** a save is confirmed only after it reached Turso (`SYNC_WAIT_FOR_PUSH`, on by default off the desktop),
+  so a crash or restart of the website server (Render has no permanent disk) can't lose it.
+* **Unsaved typing** (chat messages, add/edit member, create/edit event) is kept on the device instantly and on the
+  server a moment later, and comes back after a refresh, logout, crash, or on another device ("Restored your unsaved
+  changes · Discard"). Drafts expire after 7 days. Attachments and passwords are never stored in drafts.
+* **Desktop app:** if its background service stops it restarts automatically and the window reloads; a crashed or
+  frozen page reloads. The app keeps the same local address, so sign-in, drafts and offline QR scans survive restarts.
+* QR scans taken while offline are uploaded from any officer page as soon as the server is reachable.
+* Daily automatic backups (newest 20) plus a backup before upgrades, imports and deletions.
+
+### Security
+* Passwords are bcrypt-hashed; logins lock after repeated failures; tokens are signed per installation.
+* Every API route checks the role (president = `admin`, secretary, treasurer, member); the desktop only accepts
+  officers and the website only members. Non-admins never receive settings secrets.
+* Strict Content-Security-Policy (no outside scripts), no-store API responses, HSTS, rate limits on the API,
+  sign-in and messaging; downloads are served sandboxed with `nosniff`.
+* The production build has no source maps or console logs. Opening the browser developer tools / console
+  (F12, Ctrl+Shift+I/J/C, Ctrl+U, right-click → Inspect) is blocked and blanks the page; the desktop app has
+  DevTools and the menu disabled. Set `VITE_ALLOW_DEVTOOLS=true` at build time to allow them for debugging.
+  (No website can fully stop a determined person from reading the code their own browser downloads; the real
+  protection is that the server checks every request.)
+
+### Testing
+* `npm test` in `backend/` and `frontend/` — unit and API tests (roles matrix, messenger, sync, …).
+* `npm run e2e` in `backend/` — starts the desktop and the website as two real servers sharing a local stand-in for
+  Turso and checks sign-in, messaging with files across both, pin/unsend, the Everyone channel, QR check-in and
+  restrictions, plus hard kills of both servers (nothing saved may be lost). `TURSO_TEST_URL` / `TURSO_TEST_TOKEN` run it against a real (empty, test) Turso database.
+
 ### Permanent vs temporary data
 
 | | Stored in | Synced | Lifetime |
 |---|---|---|---|
-| **Permanent** — members, QR codes, events, attendance, guests, penalties, payments, archives, accounts, settings, audit log | local DB (+ Turso) | ✅ | forever; daily automatic local backup, newest 20 kept |
+| **Permanent** — members, QR codes, events, attendance, guests, penalties, payments, archives, accounts, settings, audit log, messenger chats and files | local DB (+ Turso) | ✅ | forever; daily automatic local backup, newest 20 kept |
 | **Temporary** — form drafts, password-reset links, uploaded import files | `temp_store` / `password_resets` / `storage/tmp-uploads` | ❌ | expire automatically (janitor every 10 min) |
 | **Temporary (browser)** — QR scans taken while the server is unreachable | browser storage | ❌ | uploaded automatically when the connection returns |
 

@@ -54,6 +54,8 @@ export function AuthProvider({ children }) {
   }
 
   const logout = useCallback(() => {
+    // Lets open forms send their unsaved drafts while the session is still valid.
+    window.dispatchEvent(new Event('auth:before-logout'));
     api.logout().catch(() => {});
     clearToken();
     setUser(null);
@@ -74,5 +76,5 @@ export function useAuth() {
 
 export function homePathFor(user) {
   if (!user) return '/login';
-  return user.role === 'member' ? '/my-attendance' : '/dashboard';
+  return user.role === 'member' ? '/my-home' : '/dashboard';
 }

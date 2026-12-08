@@ -42,7 +42,7 @@ export const emailService = {
     const cfg = getEmailConfig();
     if (!cfg.enabled) {
       console.log(`[email] (not configured) would send to ${to}: ${subject}`);
-      return { sent: false, reason: 'Email is not configured. Set it up in Settings → Email & SMS.' };
+      return { sent: false, reason: 'Email is not configured. Set it up in Settings → Email.' };
     }
     await transport(cfg).sendMail({ from: cfg.from || cfg.user, to, subject, text, html, attachments });
     return { sent: true };

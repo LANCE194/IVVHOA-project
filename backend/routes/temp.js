@@ -7,7 +7,7 @@ import { runJanitor } from '../services/janitor.js';
 // Temporary per-user data (form drafts). Stored only on this device and
 // deleted automatically after DRAFT_TTL.
 const DRAFT_TTL_SECONDS = 7 * 24 * 60 * 60;
-const KEY_RE = /^[a-zA-Z0-9:_-]{1,80}$/;
+const KEY_RE = /^[a-zA-Z0-9:_-]{1,120}$/;
 
 const router = Router();
 router.use(authGuard);

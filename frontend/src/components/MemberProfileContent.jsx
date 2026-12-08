@@ -80,10 +80,10 @@ export default function MemberProfileContent({ member, attendance, penalties, ba
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(160px, 1fr))`, gap: 12, marginBottom: 20 }}>
         <StatCard label="Sessions" value={attendance.length} tone="green" />
         <StatCard label="Attendance Rate" value={`${rate}%`} tone="green" />
-        <StatCard label="Outstanding Balance" value={`₱${balance}`} tone={balance > 0 ? 'red' : 'green'} />
+        {penalties && <StatCard label="Outstanding Balance" value={`₱${balance}`} tone={balance > 0 ? 'red' : 'green'} />}
       </div>
 
       <h4 style={{ ...SECTION_HEADER_STYLE, marginBottom: 12 }}>Attendance History</h4>
@@ -111,6 +111,7 @@ export default function MemberProfileContent({ member, attendance, penalties, ba
         </table>
       </div>
 
+      {penalties && (<>
       <h4 style={{ ...SECTION_HEADER_STYLE, marginBottom: 12 }}>Penalties</h4>
       <div style={{ ...SECTION_STYLE, padding: 0, overflow: 'hidden' }}>
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
@@ -135,6 +136,7 @@ export default function MemberProfileContent({ member, attendance, penalties, ba
           </tbody>
         </table>
       </div>
+      </>)}
     </div>
   );
 }

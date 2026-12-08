@@ -18,6 +18,10 @@ import { installTriggers, listSyncedTables } from './tables.js';
 const PUSH_BATCH = 200;
 const PULL_BATCH = 1000;
 const FETCH_CHUNK = 200;
+// Tables holding file data (BLOB columns) move a few rows at a time.
+const BLOB_FETCH_CHUNK = 8;
+const PUSH_BYTES = 4 * 1024 * 1024;
+const hasBlob = (t) => t.columns.some((c) => /BLOB/i.test(c.type));
 
 const meta = {
   get(key) {
@@ -151,6 +155,8 @@ class TursoSync {
     clearInterval(this.timer);
     clearTimeout(this.pushTimer);
     this.timer = null;
+    this.pushTimer = null;
+    this.pushDue = null;
     if (this.client) {
       try { this.client.close(); } catch { /* ignore */ }
     }
@@ -177,11 +183,39 @@ class TursoSync {
   }
 
   // Debounced push after local writes (wired to every mutating API request).
+  // An earlier deadline is never pushed back, so a chat message (250 ms)
+  // isn't delayed by the generic 1.5 s debounce that follows it.
   schedulePush(delayMs = 1500) {
     if (!this.client) return;
+    const due = Date.now() + delayMs;
+    if (this.pushTimer && this.pushDue && this.pushDue <= due) return;
     clearTimeout(this.pushTimer);
-    this.pushTimer = setTimeout(() => this.sync().catch(() => {}), delayMs);
+    this.pushDue = due;
+    this.pushTimer = setTimeout(() => {
+      this.pushTimer = null;
+      this.pushDue = null;
+      this.sync().catch(() => {});
+    }, delayMs);
     this.pushTimer.unref?.();
+  }
+
+  // Called while someone has a chat open: pulls from Turso every few seconds
+  // instead of waiting for the regular interval.
+  nudge(minGapMs = 3000) {
+    if (!this.client || this.running) return;
+    const t = Date.now();
+    if (this.lastNudge && t - this.lastNudge < minGapMs) return;
+    this.lastNudge = t;
+    this.sync().catch(() => {});
+  }
+
+  // Makes sure everything written so far is uploaded: waits for a run that
+  // may have started before the caller's change, then runs once more.
+  // Callers arriving together share that second run.
+  async flush() {
+    if (!this.client) return { skipped: true };
+    if (this.running) await this.running.catch(() => {});
+    return this.sync();
   }
 
   // One full cycle; concurrent callers share the in-flight run.
@@ -277,10 +311,11 @@ class TursoSync {
     let total = 0;
     for (const t of this.tables.values()) {
       const localCols = new Set(t.columns.map((c) => c.name));
-      for (let offset = 0; ; offset += PULL_BATCH) {
+      const size = hasBlob(t) ? BLOB_FETCH_CHUNK : PULL_BATCH;
+      for (let offset = 0; ; offset += size) {
         const rs = await this.client.execute({
           sql: `SELECT * FROM ${qi(t.name)} ORDER BY rowid LIMIT ? OFFSET ?`,
-          args: [PULL_BATCH, offset]
+          args: [size, offset]
         });
         const rows = rowsToObjects(rs);
         if (!rows.length) break;
@@ -288,7 +323,7 @@ class TursoSync {
           for (const row of rows) this.upsertLocal(t, row, localCols);
         });
         total += rows.length;
-        if (rows.length < PULL_BATCH) break;
+        if (rows.length < size) break;
       }
     }
     this.status.pulledTotal += total;
@@ -338,7 +373,21 @@ class TursoSync {
         });
       }
 
-      if (stmts.length) await this.client.batch(stmts, 'write');
+      // Rows with file data are large: send them in batches of a few MB.
+      // (Each row travels with its _changes entry, and re-sending is harmless.)
+      let part = [];
+      let bytes = 0;
+      for (let i = 0; i < stmts.length; i += 2) {
+        const size = stmts[i].args.reduce((n, a) => n + (Buffer.isBuffer(a) || a instanceof Uint8Array ? a.length : String(a ?? '').length), 0);
+        if (part.length && bytes + size > PUSH_BYTES) {
+          await this.client.batch(part, 'write');
+          part = [];
+          bytes = 0;
+        }
+        part.push(stmts[i], stmts[i + 1]);
+        bytes += size;
+      }
+      if (part.length) await this.client.batch(part, 'write');
       db.prepare('DELETE FROM _sync_outbox WHERE seq <= ?').run(maxSeq);
       pushed += latest.size;
     }
@@ -375,7 +424,7 @@ class TursoSync {
       for (const [tbl, pks] of byTable) {
         const t = this.tables.get(tbl);
         const found = new Map();
-        for (const part of chunk([...pks], FETCH_CHUNK)) {
+        for (const part of chunk([...pks], hasBlob(t) ? BLOB_FETCH_CHUNK : FETCH_CHUNK)) {
           const res = await this.client.execute({
             sql: `SELECT * FROM ${qi(tbl)} WHERE ${qi(t.pk)} IN (${part.map(() => '?').join(', ')})`,
             args: part

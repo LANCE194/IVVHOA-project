@@ -1,10 +1,22 @@
 import React from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useMessengerUnread } from '../hooks/useMessengerUnread.js';
 import logo from '../assets/village-removebg-preview.png';
 
 /* Crisp Inline SVG Icons for Member Passbook Portal */
 const MemberIcons = {
+  Home: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <polyline points="9 22 9 12 15 12 15 22" />
+    </svg>
+  ),
+  Chat: () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  ),
   Attendance: () => (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M9 11l3 3L22 4" />
@@ -53,8 +65,10 @@ const MemberIcons = {
 };
 
 const MEMBER_NAV_ITEMS = [
+  { to: '/my-home', label: 'Home', icon: MemberIcons.Home },
   { to: '/my-attendance', label: 'Attendance', icon: MemberIcons.Attendance },
-  { to: '/my-qr', label: 'My QR Pass', icon: MemberIcons.QrPass, highlight: true },
+  { to: '/my-messages', label: 'Chat', icon: MemberIcons.Chat, unread: true },
+  { to: '/my-qr', label: 'QR Pass', icon: MemberIcons.QrPass, highlight: true },
   { to: '/my-penalties', label: 'Penalties', icon: MemberIcons.Penalties },
   { to: '/my-calendar', label: 'Calendar', icon: MemberIcons.Calendar },
   { to: '/my-payments', label: 'Payments', icon: MemberIcons.Payments }
@@ -70,7 +84,9 @@ export default function MemberLayout() {
     navigate('/login');
   };
 
+  const unread = useMessengerUnread();
   const isQrPage = location.pathname === '/my-qr';
+  const isMessages = location.pathname.startsWith('/my-messages');
 
   return (
     <div style={{
@@ -154,6 +170,29 @@ export default function MemberLayout() {
           box-shadow: var(--ivgva-shadow-glow-purple);
         }
 
+        .tab-unread {
+          position: absolute;
+          top: 2px;
+          right: calc(50% - 24px);
+          min-width: 17px;
+          height: 17px;
+          padding: 0 4px;
+          border-radius: 999px;
+          background: var(--ivgva-magenta);
+          color: #fff;
+          font-size: 10px;
+          font-weight: 800;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        @media (max-width: 480px) {
+          .member-tab-link { font-size: 9.5px; gap: 2px; }
+          .tab-icon-wrapper { width: 30px !important; height: 30px !important; }
+          .member-bottom-nav { padding: 4px 2px env(safe-area-inset-bottom, 4px); }
+        }
+
         .tab-icon-wrapper {
           width: 34px;
           height: 34px;
@@ -168,7 +207,7 @@ export default function MemberLayout() {
 
       {/* Header Bar */}
       <header className="member-header">
-        <Link to="/my-attendance" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
+        <Link to="/my-home" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
           <img src={logo} alt="IVVHOA Logo" style={{ width: 36, height: 36, objectFit: 'contain' }} />
           <div>
             <div style={{
@@ -223,7 +262,7 @@ export default function MemberLayout() {
       </header>
 
       {/* Member Pass Quick Action Voucher (Shown when not already on /my-qr) */}
-      {!isQrPage && (
+      {!isQrPage && !isMessages && (
         <div style={{
           padding: '12px 16px',
           background: 'linear-gradient(135deg, rgba(23, 127, 225, 0.15) 0%, rgba(227, 127, 28, 0.15) 100%)',
@@ -231,9 +270,10 @@ export default function MemberLayout() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
           gap: 12
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: '1 1 220px', minWidth: 0 }}>
             <div style={{
               width: 38,
               height: 38,
@@ -275,7 +315,14 @@ export default function MemberLayout() {
       )}
 
       {/* Main Member Page Content */}
-      <main style={{ flex: 1, padding: '20px 16px', maxWidth: 800, width: '100%', margin: '0 auto' }}>
+      <main style={{
+        flex: 1,
+        padding: isMessages ? '10px 10px 0' : '20px 16px',
+        maxWidth: isMessages ? 1200 : 800,
+        width: '100%',
+        margin: '0 auto',
+        '--msgr-offset': 'calc(61px + var(--bottom-nav-height) + 26px)'
+      }}>
         <Outlet />
       </main>
 
@@ -283,7 +330,7 @@ export default function MemberLayout() {
       <nav className="member-bottom-nav">
         {MEMBER_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const isActive = location.pathname === item.to;
+          const isActive = location.pathname.startsWith(item.to);
 
           return (
             <NavLink
@@ -294,6 +341,7 @@ export default function MemberLayout() {
               <div className="tab-icon-wrapper">
                 <Icon />
               </div>
+              {item.unread && unread > 0 && <span className="tab-unread">{unread > 99 ? '99+' : unread}</span>}
               <span>{item.label}</span>
             </NavLink>
           );

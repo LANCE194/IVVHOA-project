@@ -56,7 +56,7 @@ A janitor runs every 10 min: purges expired temp entries, used/expired reset tok
 - [x] **User management** (admin): create secretary/treasurer/member logins, link to member, reset password, deactivate.
 - [x] Change-password endpoint + screen.
 - [x] JWT secret: generated & persisted per install (desktop), required in production (web).
-- [x] Settings secrets (SMTP password, SMS key) hidden from non-admins; treasurer can read display settings.
+- [x] Settings secrets (SMTP password) hidden from non-admins; treasurer can read display settings.
 - [x] CORS restricted in production, security headers, JSON body limits, input validation on login/payments.
 
 ### Phase 3 — Desktop + Web runtime
@@ -86,13 +86,13 @@ A janitor runs every 10 min: purges expired temp entries, used/expired reset tok
 ### Phase 6 — Second pass ("improve everything")
 - [x] Page reloads on nested routes (`/sessions/:id/live`, `/members/:id/profile`, …) loaded a blank page:
       relative asset base (`./`) → absolute (`/`); missing assets now return 404 instead of HTML.
-- [x] Real email (nodemailer/SMTP) and SMS (Semaphore) — configurable in Settings → Email & SMS, with test buttons.
+- [x] Real email (nodemailer/SMTP) — configurable in Settings → Email & Messenger, with a test button. (SMS replaced by the built-in Messenger in 1.3.)
       Password-reset links now actually get emailed; QR passes are emailed with the image attached.
 - [x] Member import from Excel/CSV with preview, duplicate detection and automatic QR passes.
 - [x] "Email QR Passes" bulk action.
 - [x] Idle sign-out for shared computers (uses the existing `session_timeout_minutes` setting).
 - [x] Member portal: invisible stat numbers (dark-on-dark colour) and member name shown as the email prefix.
-- [x] Settings page "Save" no longer overwrites email/SMS values; numeric settings validated.
+- [x] Settings page "Save" no longer overwrites email values; numeric settings validated.
 - [x] Dependencies: SheetJS 0.20.3 (prototype pollution fix), nodemailer 10, react-router 7 (open redirect),
       express 4.22, vitest 3; `uuid` replaced by `crypto.randomUUID`. Backend `npm audit`: 0 vulnerabilities.
 - [x] Removed dead files (MemberCard, Navbar, membermanage, session-timeout config).
@@ -129,3 +129,20 @@ A janitor runs every 10 min: purges expired temp entries, used/expired reset tok
 ### Later (not in this pass)
 - Auto-update channel for the desktop installer.
 - Push notifications / mobile app.
+
+
+## 1.3.0 (2026-12-09)
+- [x] Built-in Messenger replaces SMS: Everyone channel, direct chats, groups; reply, react, edit, copy, forward,
+      pin, unsend, remove (moderators), delete for me, clear chat, mute, search, pinned/files tabs, read receipts,
+      up to 10 files × 10 MB per message; works across the desktop app and the website through Turso sync.
+- [x] QR passes delivered via Messenger; QR images generated locally (no outside QR service).
+- [x] Gaps closed: archive delete, penalty waive UI (with reason), guest log on Live Attendance, manual
+      auto-archive, open upcoming events from the list, member Home page routed, officer member-profile for
+      secretary/treasurer, admin-only buttons hidden from other roles, "President" shown in the header.
+- [x] Security: CSP/COOP/CORP/HSTS, no-store API, global API rate limit, settings allow-list for non-admins,
+      sandboxed downloads, blocked dangerous uploads, devtools/console blocked in production, Electron DevTools and
+      menu disabled, webviews blocked, permission handler, no source maps or console logs in the build.
+- [x] Tests: role matrix (130 checks), messenger API, two-installation end-to-end run (`npm run e2e`).
+- [x] Data safety: synchronous=FULL; website confirms saves only after Turso has them; drafts (chat, member,
+      event forms) kept locally + on the server through refresh/logout/crash; desktop backend auto-restart, page
+      crash reload, stable local port; offline scans flushed from any page; crash tests in `npm run e2e` (42 checks).

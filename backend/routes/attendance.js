@@ -20,7 +20,7 @@ router.get('/session/:sessionId', roleCheck(['admin', 'secretary']), (req, res) 
 });
 
 // Attendance history for a specific member (used by member-profile page)
-router.get('/member/:memberId', roleCheck(['admin']), (req, res) => {
+router.get('/member/:memberId', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {
   const rows = db.prepare(`
     SELECT a.*, s.name AS session_name, s.scheduled_start
     FROM attendance a JOIN sessions s ON s.id = a.session_id

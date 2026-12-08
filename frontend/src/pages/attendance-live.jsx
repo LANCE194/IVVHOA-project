@@ -154,6 +154,65 @@ const FEEDBACK_STYLES = {
   queued: { bg: 'var(--ivgva-blue, #177FE1)', label: 'SAVED OFFLINE' }
 };
 
+// Visitors who attend without a member QR pass (e.g. a tenant or a relative
+// standing in). Logged by name, optionally with the member who brought them.
+function GuestLog({ sessionId, disabled }) {
+  const [guests, setGuests] = useState([]);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [open, setOpen] = useState(false);
+
+  const load = useCallback(() => {
+    api.listGuests(sessionId).then((r) => setGuests(r.guests || [])).catch((e) => setError(e.message));
+  }, [sessionId]);
+  useEffect(() => { load(); }, [load]);
+
+  async function add(e) {
+    e.preventDefault();
+    if (!name.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.logGuest(name.trim(), sessionId, null);
+      setName('');
+      load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card" style={{ marginTop: 12, padding: 12 }}>
+      <button type="button" className="btn-ghost" onClick={() => setOpen((v) => !v)}
+        style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 0, background: 'none', border: 0, color: 'var(--ivgva-navy)', cursor: 'pointer', fontWeight: 700 }}>
+        <span>Guests ({guests.length})</span>
+        <span>{open ? '−' : '+'}</span>
+      </button>
+      {open && (
+        <>
+          <form onSubmit={add} style={{ display: 'flex', gap: 6, marginTop: 10 }}>
+            <input className="input" placeholder="Guest full name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} disabled={disabled || busy} style={{ flex: 1, minWidth: 0 }} />
+            <button className="btn" type="submit" disabled={disabled || busy || !name.trim()} style={{ padding: '6px 12px' }}>Log</button>
+          </form>
+          {error && <p style={{ color: 'var(--ivgva-red)', fontSize: 12, margin: '6px 0 0' }}>{error}</p>}
+          <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0', fontSize: 13, maxHeight: 180, overflowY: 'auto' }}>
+            {guests.map((g) => (
+              <li key={g.id} style={{ padding: '4px 0', borderBottom: '1px solid var(--ivgva-border)', display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                <span>{g.full_name}</span>
+                <span style={{ color: 'var(--ivgva-muted)' }}>{g.check_in_at ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(g.check_in_at) ? g.check_in_at : `${g.check_in_at.replace(' ', 'T')}Z`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</span>
+              </li>
+            ))}
+            {!guests.length && <li style={{ color: 'var(--ivgva-muted)' }}>No guests logged.</li>}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function AttendanceLive() {
   const { id } = useParams();
   const [session, setSession] = useState(null);
@@ -329,6 +388,8 @@ export default function AttendanceLive() {
           </div>
 
           {session.status === 'open' && <QRScanner onScan={handleScan} />}
+
+          <GuestLog sessionId={id} disabled={session.status !== 'open'} />
 
           {feedback && (
             <div

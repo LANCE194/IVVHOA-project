@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { api, BASE_URL } from '../api/client.js';
+import { api } from '../api/client.js';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal.jsx';
 
 /* ---------- Backup: Export / Import ----------
@@ -177,11 +177,7 @@ export default function Archive() {
   async function handleAutoArchive() {
     setBusy(true);
     try {
-      const res = await fetch(`${BASE_URL}/archive/run-auto`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${localStorage.getItem('ivgva_token')}` }
-      });
-      const data = await res.json();
+      const data = await api.runAutoArchive();
       alert(`Auto-archive complete. ${data.archivedCount} event(s) archived.`);
       await load();
     } catch (err) {

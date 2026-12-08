@@ -49,7 +49,7 @@ export default function Settings() {
     setSaving(true);
     setError(null);
     try {
-      // Only the fields this page edits; the Email & SMS card saves its own.
+      // Only the fields this page edits; the Email card saves its own.
       const own = Object.fromEntries(PAGE_KEYS.map((k) => [k, values[k]]).filter(([, v]) => v !== undefined));
       const { settings } = await api.updateSettings(own);
       setValues(settings);

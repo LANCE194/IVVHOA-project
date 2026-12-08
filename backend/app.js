@@ -4,7 +4,8 @@ import path from 'path';
 import { portal, allowedRoles } from './services/portal.js';
 import { appConfig } from './config/app.config.js';
 import { paths } from './config/paths.config.js';
-import { securityHeaders, corsPolicy } from './middleware/security.js';
+import { securityHeaders, corsPolicy, rateLimit } from './middleware/security.js';
+import { durableWrites } from './middleware/durableWrites.js';
 import { tursoSync } from './database/sync/tursoSync.js';
 
 import authRoutes from './routes/auth.js';
@@ -29,6 +30,7 @@ import backupRoutes from './routes/backup.js';
 import memberRoutes from './routes/member.js';
 import auditRoutes from './routes/audit.js';
 import settingsRoutes from './routes/settings.js';
+import messengerRoutes from './routes/messenger.js';
 
 export function createApp() {
   const app = express();
@@ -38,7 +40,11 @@ export function createApp() {
 
   const api = express.Router();
   api.use(corsPolicy());
+  // Flood protection for the whole API (per IP). Normal use, including an
+  // open chat polling every few seconds, stays far below this.
+  api.use(rateLimit({ windowMs: 60_000, max: Number(process.env.API_RATE_LIMIT || 900), message: 'Too many requests from this address. Please wait a minute.' }));
   api.use(express.json({ limit: '2mb' }));
+  api.use(durableWrites());
 
   // Any successful write is pushed to Turso shortly afterwards.
   api.use((req, res, next) => {
@@ -76,6 +82,7 @@ export function createApp() {
   api.use('/me', memberRoutes);
   api.use('/audit', auditRoutes);
   api.use('/settings', settingsRoutes);
+  api.use('/messenger', messengerRoutes);
 
   api.use((req, res) => res.status(404).json({ error: 'Not found.' }));
   // eslint-disable-next-line no-unused-vars

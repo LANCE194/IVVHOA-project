@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useMessengerUnread } from '../hooks/useMessengerUnread.js';
+import { api } from '../api/client.js';
+import { pendingScans, flushScans } from '../utils/offlineScans.js';
 import logo from '../assets/village-removebg-preview.png';
 
 /* Inline SVG Icon Helpers for zero-dependency reliability & crisp visuals */
@@ -111,6 +114,11 @@ const Icons = {
       <polyline points="9 18 15 12 9 6" />
     </svg>
   ),
+  Messages: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
+  ),
   Menu: () => (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <line x1="3" y1="12" x2="21" y2="12" />
@@ -133,12 +141,15 @@ const Icons = {
   )
 };
 
+const ROLE_TITLES = { admin: 'President', secretary: 'Secretary', treasurer: 'Treasurer' };
+
 const NAV_SECTIONS = [
   {
     title: 'Operations',
     roles: ['admin', 'secretary', 'treasurer'],
     items: [
       { to: '/dashboard', label: 'Dashboard', icon: Icons.Dashboard },
+      { to: '/messages', label: 'Messages', icon: Icons.Messages, unread: true },
       { to: '/live', label: 'Live Attendance', icon: Icons.LiveScan, badge: 'Live', roles: ['admin', 'secretary'] },
       { to: '/sessions', label: 'Event Management', icon: Icons.Sessions, roles: ['admin', 'secretary'] }
     ]
@@ -176,6 +187,7 @@ const NAV_SECTIONS = [
 // Helper to determine title from path
 function getBreadcrumbTitle(pathname) {
   if (pathname === '/dashboard') return 'Executive Dashboard';
+  if (pathname.startsWith('/messages')) return 'Messenger';
   if (pathname.startsWith('/members')) return 'Member Directory & Profiles';
   if (pathname === '/live') return 'Live Attendance';
   if (pathname.startsWith('/qr-viewer')) return 'Live QR Attendance Scanner';
@@ -194,6 +206,22 @@ function getBreadcrumbTitle(pathname) {
 
 export default function AdminLayout() {
   const { user, logout } = useAuth();
+
+  // QR scans saved on this device while the server was unreachable are sent
+  // as soon as it's back, from any page (they also survive restarts/crashes).
+  useEffect(() => {
+    if (!['admin', 'secretary'].includes(user?.role)) return undefined;
+    let busy = false;
+    const tryFlush = async () => {
+      if (busy || !pendingScans().length || window.location.pathname.startsWith('/live')) return;
+      busy = true;
+      try { await flushScans(api); } catch { /* still offline: kept for later */ } finally { busy = false; }
+    };
+    tryFlush();
+    const timer = setInterval(tryFlush, 30000);
+    window.addEventListener('online', tryFlush);
+    return () => { clearInterval(timer); window.removeEventListener('online', tryFlush); };
+  }, [user?.role]);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -216,6 +244,8 @@ export default function AdminLayout() {
     navigate('/login');
   };
 
+  const unread = useMessengerUnread();
+  const isMessages = location.pathname.startsWith('/messages');
   const isAdmin = user?.role === 'admin';
   const isTreasurer = user?.role === 'treasurer';
   const breadcrumbTitle = getBreadcrumbTitle(location.pathname);
@@ -409,6 +439,26 @@ export default function AdminLayout() {
                           {item.label}
                         </span>
                       )}
+                      {item.unread && unread > 0 && (
+                        <span className="nav-unread-badge" style={{
+                          fontSize: 10,
+                          fontWeight: 800,
+                          minWidth: 18,
+                          height: 18,
+                          padding: '0 5px',
+                          borderRadius: 'var(--ivgva-radius-pill)',
+                          background: 'var(--ivgva-magenta)',
+                          color: '#fff',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          position: collapsed ? 'absolute' : 'static',
+                          top: 4,
+                          right: 6
+                        }}>
+                          {unread > 99 ? '99+' : unread}
+                        </span>
+                      )}
                       {!collapsed && item.badge && (
                         <span style={{
                           fontSize: 9,
@@ -484,7 +534,7 @@ export default function AdminLayout() {
             {/* Breadcrumb Title */}
             <div>
               <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--ivgva-gray-500)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Officer Portal · {user?.role || 'Staff'}
+                Officer Portal · {ROLE_TITLES[user?.role] || 'Staff'}
               </div>
               <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0, color: 'var(--ivgva-navy)' }}>
                 {breadcrumbTitle}
@@ -494,10 +544,20 @@ export default function AdminLayout() {
 
           {/* Quick Controls & User Profile Badge */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <Link to="/live" className="btn" style={{ padding: '7px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Icons.LiveScan />
-              <span>Live Attendance</span>
+            <Link to="/messages" className="btn-ghost" title={unread ? `${unread} unread message(s)` : 'Messages'} style={{ position: 'relative', padding: 8, display: 'flex', alignItems: 'center', color: 'var(--ivgva-navy)', borderRadius: '50%' }}>
+              <Icons.Messages />
+              {unread > 0 && (
+                <span style={{ position: 'absolute', top: 0, right: 0, minWidth: 16, height: 16, padding: '0 4px', borderRadius: 999, background: 'var(--ivgva-magenta)', color: '#fff', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {unread > 99 ? '99+' : unread}
+                </span>
+              )}
             </Link>
+            {(user?.role === 'admin' || user?.role === 'secretary') && (
+              <Link to="/live" className="btn topbar-live-btn" style={{ padding: '7px 14px', fontSize: 13, fontWeight: 700, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Icons.LiveScan />
+                <span>Live Attendance</span>
+              </Link>
+            )}
 
             <div style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
 
@@ -523,8 +583,8 @@ export default function AdminLayout() {
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ivgva-navy)' }}>
                   {user?.fullName || user?.username || user?.email?.split('@')[0]}
                 </span>
-                <span style={{ fontSize: 11, color: 'var(--ivgva-purple)', fontWeight: 700, textTransform: 'capitalize' }}>
-                  {user?.role}
+                <span style={{ fontSize: 11, color: 'var(--ivgva-purple)', fontWeight: 700 }}>
+                  {ROLE_TITLES[user?.role] || user?.role}
                 </span>
               </div>
 
@@ -548,11 +608,19 @@ export default function AdminLayout() {
           }
           @media (max-width: 640px) {
             .user-text-info { display: none; }
+            .topbar-live-btn span { display: none; }
           }
         `}</style>
 
         {/* Page Content Output */}
-        <main style={{ flex: 1, padding: '24px 24px 40px', maxWidth: 1600, width: '100%', margin: '0 auto' }}>
+        <main style={{
+          flex: 1,
+          padding: isMessages ? '16px' : '24px 24px 40px',
+          maxWidth: 1600,
+          width: '100%',
+          margin: '0 auto',
+          '--msgr-offset': 'calc(var(--topbar-height) + 32px)'
+        }}>
           <Outlet />
         </main>
       </div>

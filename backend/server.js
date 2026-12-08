@@ -37,7 +37,7 @@ server.on('error', (err) => {
 
 // Graceful shutdown: flush pending changes to Turso, close the database.
 let shuttingDown = false;
-async function shutdown(signal) {
+async function shutdown(signal, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[server] ${signal} received, shutting down…`);
@@ -49,10 +49,20 @@ async function shutdown(signal) {
     }
   } finally {
     tursoSync.disconnect();
-    db.close();
-    process.exit(0);
+    try { db.close(); } catch { /* already closed */ }
+    process.exit(exitCode);
   }
 }
+// An unexpected error must not take unsaved work with it: every saved change
+// is already on disk (or queued for Turso in the database), so log, try a
+// last upload and exit. The desktop app (or the website host) restarts us.
+process.on('uncaughtException', (err) => {
+  console.error('[server] unexpected error:', err);
+  shutdown('crash', 1);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] unhandled promise rejection:', reason);
+});
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 // Electron asks the backend to stop via IPC message (signals are unreliable on Windows).

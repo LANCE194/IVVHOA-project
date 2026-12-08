@@ -157,6 +157,44 @@ async function requestUpload(path, file, fieldName) {
   return data;
 }
 
+// Multipart POST with extra text fields (chat messages with attachments).
+async function requestForm(path, fields, files = [], fieldName = 'files') {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const formData = new FormData();
+  for (const [k, v] of Object.entries(fields)) if (v !== undefined && v !== null && v !== '') formData.append(k, v);
+  for (const f of files) formData.append(fieldName, f, f.name);
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, { method: 'POST', headers, body: formData });
+  } catch {
+    throw new ApiError('Cannot reach the server. Check your connection and try again.', 0, { offline: true });
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    handleAuthFailure(res, data);
+    throw new ApiError(data.error || `Upload failed (${res.status})`, res.status, data);
+  }
+  return data;
+}
+
+// Chat attachments need the Bearer token, so they are fetched as blobs and
+// shown through object URLs (cached for the page's lifetime).
+const fileUrlCache = new Map();
+export async function messengerFileUrl(fileId) {
+  if (fileUrlCache.has(fileId)) return fileUrlCache.get(fileId);
+  const promise = requestBlob(`/messenger/files/${encodeURIComponent(fileId)}`).then((blob) => URL.createObjectURL(blob));
+  fileUrlCache.set(fileId, promise);
+  promise.catch(() => fileUrlCache.delete(fileId));
+  return promise;
+}
+export async function downloadMessengerFile(fileId, filename) {
+  const blob = await requestBlob(`/messenger/files/${encodeURIComponent(fileId)}?download=1`);
+  saveBlob(blob, filename);
+}
+
+const enc = encodeURIComponent;
 
 export const api = {
   health: () => request('/health', { auth: false }),
@@ -259,11 +297,44 @@ export const api = {
   listArchives: () => request('/archive'),
   archiveSession: (sessionId) => request(`/archive/${sessionId}`, { method: 'POST' }),
   restoreSession: (sessionId) => request(`/archive/${sessionId}/restore`, { method: 'POST' }),
+  deleteArchive: (archiveId) => request(`/archive/${archiveId}`, { method: 'DELETE' }),
+  runAutoArchive: () => request('/archive/run-auto', { method: 'POST' }),
 
-  sendSms: (memberIds, message) => request('/notifications/sms', { method: 'POST', body: { memberIds, message } }),
   notificationStatus: () => request('/notifications/status'),
   testEmail: (to) => request('/notifications/test-email', { method: 'POST', body: { to } }),
-  testSms: (to) => request('/notifications/test-sms', { method: 'POST', body: { to } }),
+  messengerQrAll: () => request('/qr-delivery/all-messenger', { method: 'POST' }),
+
+  // Messenger (replaces SMS)
+  messenger: {
+    poll: (since) => request(`/messenger/poll${since != null ? `?since=${since}` : ''}`),
+    unread: () => request('/messenger/unread'),
+    meta: () => request('/messenger/reactions'),
+    contacts: () => request('/messenger/contacts'),
+    conversations: () => request('/messenger/conversations'),
+    conversation: (id) => request(`/messenger/conversations/${enc(id)}`),
+    openDirect: (userId) => request('/messenger/conversations', { method: 'POST', body: { type: 'direct', userId } }),
+    createGroup: (name, userIds) => request('/messenger/conversations', { method: 'POST', body: { type: 'group', name, userIds } }),
+    updateConversation: (id, fields) => request(`/messenger/conversations/${enc(id)}`, { method: 'PATCH', body: fields }),
+    deleteGroup: (id) => request(`/messenger/conversations/${enc(id)}`, { method: 'DELETE' }),
+    clear: (id) => request(`/messenger/conversations/${enc(id)}/clear`, { method: 'POST' }),
+    markRead: (id) => request(`/messenger/conversations/${enc(id)}/read`, { method: 'POST' }),
+    addMembers: (id, userIds) => request(`/messenger/conversations/${enc(id)}/members`, { method: 'POST', body: { userIds } }),
+    removeMember: (id, userId) => request(`/messenger/conversations/${enc(id)}/members/${enc(userId)}`, { method: 'DELETE' }),
+    setMemberRole: (id, userId, role) => request(`/messenger/conversations/${enc(id)}/members/${enc(userId)}/role`, { method: 'PUT', body: { role } }),
+    messages: (id, before) => request(`/messenger/conversations/${enc(id)}/messages${before ? `?before=${enc(before)}` : ''}`),
+    pinned: (id) => request(`/messenger/conversations/${enc(id)}/pinned`),
+    search: (id, q) => request(`/messenger/conversations/${enc(id)}/search?q=${enc(q)}`),
+    files: (id) => request(`/messenger/conversations/${enc(id)}/files`),
+    send: (id, { body, replyToId, files }) => requestForm(`/messenger/conversations/${enc(id)}/messages`, { body, replyToId }, files || []),
+    edit: (messageId, body) => request(`/messenger/messages/${enc(messageId)}`, { method: 'PATCH', body: { body } }),
+    unsend: (messageId) => request(`/messenger/messages/${enc(messageId)}/unsend`, { method: 'POST' }),
+    remove: (messageId) => request(`/messenger/messages/${enc(messageId)}/remove`, { method: 'POST' }),
+    hide: (messageId) => request(`/messenger/messages/${enc(messageId)}/hide`, { method: 'POST' }),
+    pin: (messageId) => request(`/messenger/messages/${enc(messageId)}/pin`, { method: 'POST' }),
+    unpin: (messageId) => request(`/messenger/messages/${enc(messageId)}/unpin`, { method: 'POST' }),
+    react: (messageId, emoji) => request(`/messenger/messages/${enc(messageId)}/react`, { method: 'POST', body: { emoji } }),
+    forward: (messageId, conversationIds) => request(`/messenger/messages/${enc(messageId)}/forward`, { method: 'POST', body: { conversationIds } })
+  },
 
   runBackup: () => request('/backup/run', { method: 'POST' }),
   listBackups: () => request('/backup/list'),

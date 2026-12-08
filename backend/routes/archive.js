@@ -1,6 +1,9 @@
 import { Router } from 'express';
 import { Archive } from '../database/models/Archive.js';
 import { archiveService } from '../services/archiveService.js';
+import { Session } from '../database/models/Session.js';
+import { db } from '../database/db.js';
+import { backupService } from '../services/backupService.js';
 import { AuditLog } from '../database/models/AuditLog.js';
 import { authGuard } from '../middleware/authGuard.js';
 import { roleCheck } from '../middleware/roleCheck.js';
@@ -39,6 +42,22 @@ router.post('/:sessionId/restore', (req, res) => {
   const archive = archiveService.restoreSession(req.params.sessionId, req.user.id);
   AuditLog.record({ userId: req.user.id, action: 'session_restore', targetType: 'session', targetId: req.params.sessionId });
   res.json({ archive });
+});
+
+// Permanently deletes an archived event and its attendance, penalties and
+// payments (Archive page → Delete). Only archived events can be removed here.
+router.delete('/:archiveId', async (req, res) => {
+  const archive = db.prepare('SELECT * FROM archives WHERE id = ? AND restored_at IS NULL').get(req.params.archiveId);
+  if (!archive) return res.status(404).json({ error: 'Archived event not found.' });
+  // Safety net: a local backup is taken before anything is destroyed.
+  try { await backupService.snapshot('pre-archive-delete'); } catch (err) { console.warn('[archive] backup before delete failed:', err.message); }
+  const session = Session.deleteById(archive.session_id);
+  if (!session) db.prepare('DELETE FROM archives WHERE id = ?').run(archive.id);
+  AuditLog.record({
+    userId: req.user.id, action: 'archive_delete', targetType: 'session', targetId: archive.session_id,
+    details: { name: session?.name || null }
+  });
+  res.json({ message: 'Archived event deleted permanently.' });
 });
 
 export default router;

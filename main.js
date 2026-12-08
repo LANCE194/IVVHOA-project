@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const net = require('net');
@@ -50,6 +50,30 @@ function getFreePort() {
   });
 }
 
+function isPortFree(port) {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.once('error', () => resolve(false));
+    srv.listen(port, '127.0.0.1', () => srv.close(() => resolve(true)));
+  });
+}
+
+// The window's storage (sign-in, offline scan queue, unsaved drafts) belongs
+// to its address, port included. A new random port on every launch would make
+// all of it vanish after a restart or crash, so the first free port is
+// remembered and reused; only if something else took it is a new one chosen.
+async function getStablePort() {
+  const file = path.join(app.getPath('userData'), 'backend-port.json');
+  try {
+    const saved = Number(JSON.parse(fs.readFileSync(file, 'utf8')).port);
+    if (saved > 1024 && saved < 65536 && await isPortFree(saved)) return saved;
+  } catch { /* first launch or unreadable */ }
+  const port = await getFreePort();
+  try { fs.writeFileSync(file, JSON.stringify({ port })); } catch { /* best effort */ }
+  return port;
+}
+
 function waitForHealth(port, timeoutMs = 30000) {
   const deadline = Date.now() + timeoutMs;
   return new Promise((resolve, reject) => {
@@ -97,7 +121,8 @@ function reportBackendFailure(context) {
 }
 
 async function startBackend() {
-  backendPort = isDev ? DEV_BACKEND_PORT : await getFreePort();
+  if (isDev) backendPort = DEV_BACKEND_PORT;
+  else if (!backendPort || !(await isPortFree(backendPort))) backendPort = await getStablePort();
 
   const dataRoot = app.getPath('userData');
   const env = {
@@ -139,13 +164,43 @@ async function startBackend() {
   });
 
   backendProcess.on('error', (err) => reportBackendFailure(`Failed to launch: ${err.message}`));
+  const thisProcess = backendProcess;
   backendProcess.on('exit', (code, signal) => {
-    backendProcess = null;
-    if (signal || isQuitting || code === 0) return;
-    reportBackendFailure(`Process exited unexpectedly with code ${code}`);
+    if (backendProcess === thisProcess) backendProcess = null;
+    if (isQuitting || stoppingOnPurpose || code === 0) return;
+    scheduleBackendRestart(`exited unexpectedly (${signal || `code ${code}`})`);
   });
 
   await waitForHealth(backendPort);
+}
+
+// If the background service crashes, start it again on the same port and
+// reload the window (signed-in state and drafts are kept). Saved data is safe
+// in the database; only after repeated crashes is the user told.
+let restartTimes = [];
+let restarting = false;
+let stoppingOnPurpose = false;
+function scheduleBackendRestart(reason) {
+  console.error(`[backend] ${reason}`);
+  if (restarting || isQuitting) return;
+  const now = Date.now();
+  restartTimes = restartTimes.filter((t) => now - t < 5 * 60 * 1000);
+  if (restartTimes.length >= 5) {
+    reportBackendFailure(`The background service keeps stopping (${reason}). Your saved data is safe; please restart the app.`);
+    return;
+  }
+  restartTimes.push(now);
+  restarting = true;
+  setTimeout(async () => {
+    try {
+      await startBackend();
+      if (mainWindow && !mainWindow.isDestroyed()) await mainWindow.loadURL(appUrl());
+    } catch (err) {
+      console.error(`[backend] restart failed: ${err.message}`);
+    } finally {
+      restarting = false;
+    }
+  }, 1000 * restartTimes.length);
 }
 
 // Asks the backend to flush pending cloud sync and close the database, then
@@ -171,7 +226,8 @@ function stopBackend(timeoutMs = 5000) {
 }
 
 async function restartBackend() {
-  await stopBackend();
+  stoppingOnPurpose = true;
+  try { await stopBackend(); } finally { stoppingOnPurpose = false; }
   await startBackend();
 }
 
@@ -190,13 +246,31 @@ function createWindow() {
     minHeight: 600,
     show: false,
     icon: path.join(__dirname, 'build', 'icon.ico'),
+    autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      // The installed app has no developer tools at all.
+      devTools: isDev,
+      spellcheck: true
     }
   });
+
+  if (!isDev) {
+    // Belt and braces: block the DevTools / view-source / reload-cache shortcuts.
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      const key = String(input.key || '').toUpperCase();
+      const mod = input.control || input.meta;
+      if (key === 'F12' || (mod && input.shift && ['I', 'J', 'C', 'K'].includes(key)) || (mod && key === 'U')) {
+        event.preventDefault();
+      }
+    });
+    mainWindow.webContents.on('devtools-opened', () => mainWindow.webContents.closeDevTools());
+  }
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.loadURL(LOADING_HTML);
 
@@ -213,6 +287,21 @@ function createWindow() {
       if (/^https?:\/\//.test(url)) shell.openExternal(url);
     }
   });
+  // A crashed or frozen page reloads instead of staying blank.
+  mainWindow.webContents.on('render-process-gone', (event, details) => {
+    if (isQuitting || details.reason === 'clean-exit' || !backendPort) return;
+    console.error(`[window] page ${details.reason}; reloading`);
+    setTimeout(() => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(appUrl()); }, 500);
+  });
+  // Frozen for 20 s (and not recovering): restart the page.
+  let frozenTimer = null;
+  mainWindow.on('unresponsive', () => {
+    clearTimeout(frozenTimer);
+    frozenTimer = setTimeout(() => {
+      if (mainWindow && !mainWindow.isDestroyed() && backendPort) mainWindow.webContents.forcefullyCrashRenderer();
+    }, 20000);
+  });
+  mainWindow.on('responsive', () => clearTimeout(frozenTimer));
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
@@ -220,8 +309,19 @@ function appUrl() {
   return isDev ? VITE_URL : `http://127.0.0.1:${backendPort}`;
 }
 
+// Never let the app load anything into a <webview> or attach to new windows.
+app.on('web-contents-created', (event, contents) => {
+  contents.on('will-attach-webview', (e) => e.preventDefault());
+});
+
 app.whenReady().then(async () => {
   if (!app.hasSingleInstanceLock()) return;
+  // No File/Edit/View/Developer menu in the installed app.
+  if (!isDev) Menu.setApplicationMenu(null);
+  // Only the camera (QR scanner) and clipboard writes are ever granted.
+  session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
+    callback(['media', 'clipboard-sanitized-write', 'fullscreen'].includes(permission));
+  });
   createWindow();
   try {
     await startBackend();

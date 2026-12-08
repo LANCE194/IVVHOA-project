@@ -8,7 +8,7 @@ This guide is for the **President (Admin)** role.
 1. Run `cd backend && npm run migrate` — this creates the database and seeds the default admin.
 2. Log in at `http://localhost:5173/login` with `admin@ivgva.local` / `ChangeMe123!`.
 3. Go to **Members** and add all homeowners. Fill in phone and email so QR delivery works.
-4. For each member, click **Generate QR** or use the **QR Viewer** page. Send the QR via email or SMS using the **Send via Email/SMS** button on each member's edit page.
+4. For each member, click **Generate QR** or use the **QR Viewer** page. Send the QR by email or in a Messenger chat using **Send via Email** / **Send via Messenger** on each member's edit page (or *Send QR Passes via Messenger* on the Members page for everyone).
 5. Create secretary and member user accounts via the database (or ask your developer — a user management UI is a future feature).
 
 ---

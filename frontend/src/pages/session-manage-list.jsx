@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useDraft } from '../hooks/useDraft.js';
+import DraftNotice from '../components/DraftNotice.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import PaginationBar from '../components/PaginationBar.jsx';
 import {
@@ -75,7 +77,7 @@ const SECTION_STYLE = {
 const LABEL_STYLE = { fontSize: 13, fontWeight: 600 };
 
 function EditSessionModal({ session, onClose, onSaved }) {
-  const [form, setForm] = useState({
+  const [initial] = useState(() => ({
     name: session.name,
     description: session.description || '',
     location: session.location || '',
@@ -86,7 +88,9 @@ function EditSessionModal({ session, onClose, onSaved }) {
     timeOutEnd: session.time_out_end || '',
     latePenaltyAmount: session.late_penalty_amount != null ? String(session.late_penalty_amount) : '',
     absentPenaltyAmount: session.absent_penalty_amount != null ? String(session.absent_penalty_amount) : ''
-  });
+  }));
+  const [form, setForm] = useState(initial);
+  const draft = useDraft(`event-edit-${session.id}`, form, setForm, { baseline: initial });
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
 
@@ -112,6 +116,7 @@ function EditSessionModal({ session, onClose, onSaved }) {
         absentPenaltyAmount: form.absentPenaltyAmount === '' ? null : Number(form.absentPenaltyAmount)
       };
       await api.updateSession(session.id, payload);
+      await draft.clear();
       onSaved();
       onClose();
     } catch (err) {
@@ -173,6 +178,7 @@ function EditSessionModal({ session, onClose, onSaved }) {
           </p>
         )}
 
+        <DraftNotice restoredAt={draft.restoredAt} onDiscard={() => { draft.clear(); setForm(initial); }} />
         <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
           <section style={SECTION_STYLE}>
             <h4 style={SECTION_HEADER_STYLE}>Details</h4>
@@ -337,7 +343,7 @@ function EditSessionModal({ session, onClose, onSaved }) {
   );
 }
 
-function SessionTable({ sessions, isAdmin, onEdit, onDelete, deletingId }) {
+function SessionTable({ sessions, isAdmin, canRun, onEdit, onDelete, onArchive, deletingId }) {
   return (
     <div className="table-wrapper">
       <table className="table">
@@ -389,6 +395,19 @@ function SessionTable({ sessions, isAdmin, onEdit, onDelete, deletingId }) {
                         Live
                       </Link>
                     )}
+                    {canRun && s.status !== 'open' && s.status !== 'closed' && (
+                      <Link to={`/sessions/${s.id}/manage`} className="btn-outline" style={{
+                        textDecoration: 'none', padding: '0.2em 0.7em', fontSize: '0.857em', display: 'inline-flex', alignItems: 'center', gap: 4, flexShrink: 0
+                      }} title="Open this event for check-in">
+                        <Icon.Play />
+                        Open
+                      </Link>
+                    )}
+                    {isAdmin && s.status === 'closed' && (
+                      <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => onArchive(s)} title="Move to the Archive">
+                        Archive
+                      </button>
+                    )}
                     {isAdmin && (
                       <>
                         <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 4 }} onClick={() => onEdit(s)}>
@@ -423,7 +442,9 @@ function SessionTable({ sessions, isAdmin, onEdit, onDelete, deletingId }) {
 export default function SessionManageList() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const canRun = isAdmin || user?.role === 'secretary';
   const [sessions, setSessions] = useState([]);
+  const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
   const [query, setQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -456,6 +477,19 @@ export default function SessionManageList() {
   const visibleSessions = allSorted.slice(startIndex, startIndex + PAGE_SIZE);
 
   const { open, upcoming, past } = groupSessions(filteredSessions);
+
+  async function handleArchive(session) {
+    if (!window.confirm(`Move "${session.name}" to the Archive? You can restore it from the Archive page.`)) return;
+    setError(null);
+    setNotice(null);
+    try {
+      await api.archiveSession(session.id);
+      setNotice(`"${session.name}" was archived.`);
+      await load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
 
   function handleDelete(session) {
     setDeletingSession(session);
@@ -501,12 +535,15 @@ export default function SessionManageList() {
       </div>
 
       {error && <p style={{ color: 'var(--ivgva-danger)' }}>{error}</p>}
+      {notice && <p style={{ color: 'var(--ivgva-success)' }}>{notice}</p>}
 
       <SessionTable
-          sessions={visibleSessions}
+        sessions={visibleSessions}
         isAdmin={isAdmin}
+        canRun={canRun}
         onEdit={setEditingSession}
         onDelete={handleDelete}
+        onArchive={handleArchive}
         deletingId={deletingId}
       />
 

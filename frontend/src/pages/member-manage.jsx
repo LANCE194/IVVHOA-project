@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import { useDraft } from '../hooks/useDraft.js';
+import DraftNotice from '../components/DraftNotice.jsx';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal.jsx';
+
+const EMPTY_MEMBER = { fullName: '', proxyName: '', address: '', phone: '', email: '', householdId: '' };
 
 export default function MemberManage() {
   const { id } = useParams(); // undefined = create mode
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
-  const [form, setForm] = useState({ fullName: '', proxyName: '', address: '', phone: '', email: '', householdId: '' });
+  const [form, setForm] = useState(EMPTY_MEMBER);
+  const [original, setOriginal] = useState(isEdit ? null : EMPTY_MEMBER); // what's saved; null while loading
   const [status, setStatus] = useState('active');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -20,11 +25,16 @@ export default function MemberManage() {
     if (isEdit) {
       api.getMember(id).then((d) => {
         const m = d.member;
-        setForm({ fullName: m.full_name, proxyName: m.proxy_name || '', address: m.address || '', phone: m.phone || '', email: m.email || '', householdId: m.household_id || '' });
+        const loaded = { fullName: m.full_name, proxyName: m.proxy_name || '', address: m.address || '', phone: m.phone || '', email: m.email || '', householdId: m.household_id || '' };
+        setForm(loaded);
+        setOriginal(loaded);
         setStatus(m.status);
       }).catch((e) => setError(e.message));
     }
   }, [id]);
+
+  // Unsaved typing survives refresh, logout and crashes (restored after the record loads).
+  const draft = useDraft(isEdit ? `member-edit-${id}` : 'member-new', form, setForm, { enabled: !!original, baseline: original || undefined });
 
   function set(field, value) { setForm((f) => ({ ...f, [field]: value })); }
 
@@ -35,9 +45,11 @@ export default function MemberManage() {
     try {
       if (isEdit) {
         await api.updateMember(id, { ...form, status });
+        await draft.clear();
         navigate(`/members/${id}/profile`);
       } else {
         const { member } = await api.createMember(form);
+        await draft.clear();
         navigate(`/members/${member.id}/profile`);
       }
     } catch (err) {
@@ -63,7 +75,7 @@ export default function MemberManage() {
   async function handleDeliverQr(channel) {
     try {
       const res = await api.deliverQr(id, channel);
-      setDeliveryResult(res.result.sent ? `QR sent via ${channel}.` : `QR not sent: ${res.result.reason}`);
+      setDeliveryResult(res.result.sent ? `QR pass sent via ${channel === 'messenger' ? 'Messenger (check your chat with this member)' : 'email'}.` : `QR not sent: ${res.result.reason}`);
     } catch (err) {
       setDeliveryResult('Error: ' + err.message);
     }
@@ -74,6 +86,7 @@ export default function MemberManage() {
       <h1>{isEdit ? 'Edit Member' : 'Add Member'}</h1>
 
       <form onSubmit={handleSubmit} className="card" style={{ marginBottom: 16 }}>
+        <DraftNotice restoredAt={draft.restoredAt} onDiscard={() => { draft.clear(); setForm(original || EMPTY_MEMBER); }} />
         <label style={{ fontSize: 13, fontWeight: 600 }}>Full name</label>
         <input className="input" value={form.fullName} onChange={(e) => set('fullName', e.target.value)} required style={{ margin: '6px 0 12px' }} />
 
@@ -127,7 +140,7 @@ export default function MemberManage() {
           <h3 style={{ marginTop: 0 }}>QR Code Delivery</h3>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn-outline" onClick={() => handleDeliverQr('email')}>Send via Email</button>
-            <button className="btn-outline" onClick={() => handleDeliverQr('sms')}>Send via SMS</button>
+            <button className="btn-outline" onClick={() => handleDeliverQr('messenger')}>Send via Messenger</button>
           </div>
           {deliveryResult && <p style={{ fontSize: 13, marginTop: 10, color: 'var(--ivgva-muted)' }}>{deliveryResult}</p>}
         </div>

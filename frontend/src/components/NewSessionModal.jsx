@@ -47,7 +47,7 @@ export default function NewSessionModal({ isOpen, onClose }) {
   const [error, setError] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   // Unfinished event forms survive closing the dialog or the app.
-  const draft = useDraft('new-session', form, setForm, { enabled: isOpen && isAdmin });
+  const draft = useDraft('new-session', form, setForm, { enabled: isOpen && isAdmin, baseline: EMPTY_FORM });
 
   if (!isOpen) return null;
 

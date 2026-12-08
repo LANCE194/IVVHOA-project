@@ -54,7 +54,7 @@ export default function MemberDashboard() {
   if (loading) return <div style={{ padding: 24 }}>Loading…</div>;
 
   return (
-    <div style={{ padding: 24, maxWidth: 960, margin: '0 auto' }}>
+    <div style={{ padding: '8px 0', maxWidth: 960, margin: '0 auto' }}>
       <h1 style={{ marginBottom: 4 }}>
         Welcome{user?.fullName ? `, ${user.fullName}` : ''}
       </h1>
@@ -84,7 +84,7 @@ export default function MemberDashboard() {
         <div className="card" style={{ flex: '2 1 380px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ margin: 0 }}>Upcoming Sessions</h3>
-            <Link to="/my-calendar" style={{ fontSize: 13 }}>View calendar →</Link>
+            <Link to="/my-calendar" style={{ fontSize: 13, color: 'var(--ivgva-purple)' }}>View calendar →</Link>
           </div>
           {upcomingSessions.length === 0 && (
             <p style={{ color: 'var(--ivgva-muted)', fontSize: 13, marginBottom: 0 }}>No upcoming sessions scheduled.</p>
@@ -119,7 +119,7 @@ export default function MemberDashboard() {
       <div className="card" style={{ marginTop: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0 }}>Recent Penalties</h3>
-          <Link to="/my-penalties" style={{ fontSize: 13 }}>View all →</Link>
+          <Link to="/my-penalties" style={{ fontSize: 13, color: 'var(--ivgva-purple)' }}>View all →</Link>
         </div>
         {recentPenalties.length === 0 ? (
           <p style={{ color: 'var(--ivgva-muted)', fontSize: 13, marginBottom: 0 }}>No penalties on record.</p>
@@ -136,6 +136,7 @@ export default function MemberDashboard() {
 
       {/* Quick actions */}
       <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
+        <Link to="/my-messages" className="btn" style={{ textDecoration: 'none' }}>Messages</Link>
         <Link to="/my-attendance" className="btn" style={{ textDecoration: 'none' }}>My Attendance</Link>
         <Link to="/my-payments" className="btn" style={{ textDecoration: 'none', background: 'transparent', color: 'var(--ivgva-green-dark)', border: '1px solid var(--ivgva-border)' }}>
           Payment History

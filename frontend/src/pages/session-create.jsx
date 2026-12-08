@@ -1,14 +1,19 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useDraft } from '../hooks/useDraft.js';
+import DraftNotice from '../components/DraftNotice.jsx';
+
+const EMPTY_EVENT = {
+  name: '', description: '', scheduledStart: '', timeInStart: '', timeInEnd: '',
+  timeOutStart: '', timeOutEnd: '',
+  latePenaltyAmount: '', absentPenaltyAmount: ''
+};
 
 export default function SessionCreate() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    name: '', description: '', scheduledStart: '', timeInStart: '', timeInEnd: '',
-    timeOutStart: '', timeOutEnd: '',
-    latePenaltyAmount: '', absentPenaltyAmount: ''
-  });
+  const [form, setForm] = useState(EMPTY_EVENT);
+  const draft = useDraft('event-create', form, setForm, { baseline: EMPTY_EVENT });
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -27,6 +32,7 @@ export default function SessionCreate() {
         absentPenaltyAmount: form.absentPenaltyAmount === '' ? null : Number(form.absentPenaltyAmount)
       };
       const { session } = await api.createSession(payload);
+      await draft.clear();
       navigate(`/sessions/${session.id}/manage`);
     } catch (err) {
       setError(err.message);
@@ -39,6 +45,7 @@ export default function SessionCreate() {
     <div style={{ padding: 24, maxWidth: 560, margin: '0 auto' }}>
       <h1>Create Event</h1>
       <form onSubmit={handleSubmit} className="card">
+        <DraftNotice restoredAt={draft.restoredAt} onDiscard={() => { draft.clear(); setForm(EMPTY_EVENT); }} />
         <label style={{ fontSize: 13, fontWeight: 600 }}>Event name</label>
         <input className="input" style={{ margin: '6px 0 14px' }}
           value={form.name} onChange={(e) => set('name', e.target.value)} required />

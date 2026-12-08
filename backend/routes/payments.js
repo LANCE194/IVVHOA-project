@@ -70,6 +70,12 @@ router.delete('/penalties/:id', roleCheck(['admin', 'treasurer']), (req, res) =>
 });
 
 router.post('/penalties/:id/waive', roleCheck(['admin', 'treasurer']), (req, res) => {
+  const existing = Penalty.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Penalty not found.' });
+  if (existing.status === 'paid') return res.status(400).json({ error: 'A fully paid penalty cannot be waived.' });
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 500) : '';
+  if (!reason) return res.status(400).json({ error: 'Please give a reason for waiving this penalty.' });
+  req.body.reason = reason;
   const penalty = Penalty.waive(req.params.id, req.user.id, req.body.reason || null);
   AuditLog.record({ userId: req.user.id, action: 'penalty_waive', targetType: 'penalty', targetId: req.params.id });
   res.json({ penalty });

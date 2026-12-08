@@ -10,15 +10,19 @@ router.use(authGuard);
 
 // Reading settings is allowed for any authenticated user (e.g. the member
 // portal applies the saved UI font size). Writing stays admin-only.
-const SECRET_KEYS = ['email_host', 'email_port', 'email_user', 'email_pass', 'email_from', 'email_secure', 'sms_provider', 'sms_api_key', 'sms_sender_id'];
+// Non-admins only ever see this allow-list, so a secret saved under any other
+// key (SMTP password, old SMS API keys, …) can never leak to them.
+const PUBLIC_KEYS = ['penalty_late_amount', 'penalty_absent_amount', 'penalty_currency', 'session_checkin_window_min',
+  'session_timeout_minutes', 'archive_after_days', 'ui_font_size', 'email_enabled', 'app_public_url'];
+const SECRET_KEYS = ['email_host', 'email_port', 'email_user', 'email_pass', 'email_from', 'email_secure'];
 
 const NUMERIC_KEYS = ['penalty_late_amount', 'penalty_absent_amount', 'session_checkin_window_min', 'session_timeout_minutes', 'archive_after_days', 'ui_font_size'];
 
 router.get('/', roleCheck(['admin', 'secretary', 'treasurer', 'member']), (req, res) => {
-  const settings = Settings.getAll();
-  if (req.user.role !== 'admin') {
-    for (const key of SECRET_KEYS) delete settings[key];
-  }
+  const all = Settings.getAll();
+  const settings = req.user.role === 'admin'
+    ? all
+    : Object.fromEntries(PUBLIC_KEYS.filter((k) => k in all).map((k) => [k, all[k]]));
   res.json({ settings });
 });
 

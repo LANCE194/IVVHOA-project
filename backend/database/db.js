@@ -4,6 +4,7 @@ import path from 'path';
 import { dbConfig } from '../config/db.config.js';
 import { migrate } from './migrator.js';
 import { isForeignDatabase, importLegacyDatabase } from './legacyImport.js';
+import { installMessengerTriggers } from './messengerTriggers.js';
 
 if (dbConfig.path !== ':memory:') {
   fs.mkdirSync(path.dirname(dbConfig.path), { recursive: true });
@@ -30,12 +31,15 @@ const previousVersionFile = setAsideForeignDatabase(dbConfig.path);
 // Turso replication (database/sync) runs alongside it in the background.
 export const db = new Database(dbConfig.path);
 db.pragma('journal_mode = WAL');
-db.pragma('synchronous = NORMAL');
+// FULL: a saved change is on disk before the request answers, so even a power
+// cut or Windows crash right after saving cannot lose it (WAL keeps it fast).
+db.pragma('synchronous = FULL');
 db.pragma('busy_timeout = 5000');
 db.pragma('foreign_keys = ON');
 
 export function runMigrations() {
   const ran = migrate(db);
+  installMessengerTriggers(db);
   if (previousVersionFile) {
     try {
       const report = importLegacyDatabase(db, previousVersionFile);

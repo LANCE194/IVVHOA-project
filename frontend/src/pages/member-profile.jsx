@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { useAuth } from '../context/AuthContext.jsx';
 import MemberProfileContent from '../components/MemberProfileContent.jsx';
 import { fetchMemberProfileData } from '../utils/memberProfile.js';
 
 export default function MemberProfile() {
-  const { id } = useParams(); // present in staff mode (/members/:id/profile), absent in self mode (/my-profile)
+  const { id } = useParams(); // /members/:id/profile (officers)
+  const { user } = useAuth();
   const isSelf = !id;
 
   const [member, setMember] = useState(null);
@@ -55,7 +57,7 @@ export default function MemberProfile() {
           </div>
           <p style={{ margin: '4px 0 0', color: 'var(--ivgva-muted)' }}>{member.address} · {member.phone} · {member.email}</p>
         </div>
-        {!isSelf && <Link to={`/members/${id}/edit`} className="btn" style={{ textDecoration: 'none' }}>Edit</Link>}
+        {!isSelf && user?.role === 'admin' && <Link to={`/members/${id}/edit`} className="btn" style={{ textDecoration: 'none' }}>Edit</Link>}
       </div>
 
       <MemberProfileContent

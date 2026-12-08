@@ -1,8 +1,7 @@
 import { Settings } from '../database/models/Settings.js';
 import { emailConfig } from '../config/email.config.js';
-import { smsConfig } from '../config/sms.config.js';
 
-// Email/SMS settings come from Settings → Email & SMS (stored in the
+// Email settings come from Settings → Email (stored in the
 // database) and fall back to environment variables.
 const pick = (key, fallback) => {
   const v = Settings.getStored(key);
@@ -20,16 +19,6 @@ export function getEmailConfig() {
     user,
     pass: pick('email_pass', emailConfig.pass),
     from: pick('email_from', emailConfig.fromAddress !== 'no-reply@ivgva.local' ? emailConfig.fromAddress : user)
-  };
-}
-
-export function getSmsConfig() {
-  const provider = pick('sms_provider', smsConfig.provider);
-  return {
-    enabled: pick('sms_enabled', String(smsConfig.enabled)) === 'true' && provider === 'semaphore',
-    provider,
-    apiKey: pick('sms_api_key', smsConfig.apiKey),
-    senderId: pick('sms_sender_id', smsConfig.senderId === 'IVGVA' ? '' : smsConfig.senderId)
   };
 }
 

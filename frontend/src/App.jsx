@@ -38,7 +38,9 @@ const Archive = lazy(() => import('./pages/archive.jsx'));
 const Settings = lazy(() => import('./pages/settings.jsx'));
 const Users = lazy(() => import('./pages/users.jsx'));
 const About = lazy(() => import('./pages/about.jsx'));
+const Messenger = lazy(() => import('./pages/messenger.jsx'));
 
+const MemberHome = lazy(() => import('./pages/member-portal/dashboard.jsx'));
 const MyAttendance = lazy(() => import('./pages/member-portal/my-attendance.jsx'));
 const MyPenalties = lazy(() => import('./pages/member-portal/my-penalties.jsx'));
 const MyQr = lazy(() => import('./pages/member-portal/my-qr.jsx'));
@@ -114,11 +116,14 @@ export default function App() {
               <Route path="/archive" element={officer(['admin'], <Archive />)} />
               <Route path="/settings" element={officer(['admin'], <Settings />)} />
               <Route path="/users" element={officer(['admin'], <Users />)} />
+              <Route path="/messages" element={<Messenger />} />
               <Route path="/about" element={<About />} />
             </Route>
 
             {/* Member portal */}
             <Route element={<ProtectedRoute roles={['member']}><MemberLayout /></ProtectedRoute>}>
+              <Route path="/my-home" element={<MemberHome />} />
+              <Route path="/my-messages" element={<Messenger />} />
               <Route path="/my-attendance" element={<MyAttendance />} />
               <Route path="/my-penalties" element={<MyPenalties />} />
               <Route path="/my-qr" element={<MyQr />} />

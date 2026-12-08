@@ -43,3 +43,8 @@ Thumbs.db
 
 # Electron portable runtime (large binary)
 runtime/
+
+# Any other env files (keep the examples)
+.env
+.env.*
+!.env.example

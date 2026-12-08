@@ -1,9 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api/client.js';
+import { qrDataUrl } from '../../utils/qr.js';
 
 function QrImage({ value, size = 240 }) {
-  const url = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(value)}&size=${size}x${size}&margin=10`;
-  return <img src={url} alt="My QR Code" width={size} height={size} style={{ display: 'block', margin: '0 auto' }} />;
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    qrDataUrl(value, size * 2).then((u) => alive && setUrl(u)).catch(() => {});
+    return () => { alive = false; };
+  }, [value, size]);
+  if (!url) return <div style={{ width: size, height: size, margin: '0 auto', background: '#fff', borderRadius: 8 }} />;
+  return <img src={url} alt="My QR Code" width={size} height={size} style={{ display: 'block', margin: '0 auto', background: '#fff' }} />;
 }
 
 export default function MyQr() {

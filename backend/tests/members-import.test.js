@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import XLSX from 'xlsx';
 import { startTestServer } from './helpers.js';
-import { normalizePhPhone } from '../services/smsService.js';
+import { normalizePhPhone } from '../utils/phone.js';
 
 let t;
 let token;
@@ -79,7 +79,7 @@ describe('messaging', () => {
     const r = await t.call('POST', '/password/forgot', { body: { email: 'a@x.ph' } });
     expect(r.data.emailConfigured).toBe(false);
     const status = await t.call('GET', '/notifications/status', { token });
-    expect(status.data).toEqual({ email: false, sms: false });
+    expect(status.data).toEqual({ email: false, messenger: true });
   });
 });
 

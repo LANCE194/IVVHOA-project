@@ -3,6 +3,17 @@ import React, { useState } from 'react';
 // used as the letterhead icon, the faded card watermark, and the mini badge
 // in the center of every QR code.
 import logo from '../assets/village-removebg-preview.png';
+import { qrDataUrl } from '../utils/qr.js';
+
+function useQrDataUrl(value, size) {
+  const [url, setUrl] = React.useState(null);
+  React.useEffect(() => {
+    let alive = true;
+    qrDataUrl(value, size).then((u) => alive && setUrl(u)).catch(() => alive && setUrl(null));
+    return () => { alive = false; };
+  }, [value, size]);
+  return url;
+}
 
 export const ORG_NAME = 'Isla Verde Village Home Owners Association';
 export const ORG_ADDRESS = 'Zone 4-A, Isla Verde Village, Abuno, Iligan City';
@@ -19,14 +30,14 @@ const BROWN = {
 export function QrImage({ value, size = 220, showLogo = true }) {
   // ecc=H (highest error correction) so the code still scans with a logo
   // covering part of the center.
-  const url = `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(value)}&size=${size}x${size}&margin=10&ecc=H`;
+  const url = useQrDataUrl(value, size * 2);
   // Kept small relative to the code (~18%) with a solid white ring so the
   // logo never eats into the finder squares or the ecc=H recovery budget —
   // this is what keeps the code reliably scannable at small print sizes.
   const badgeSize = Math.round(size * 0.18);
   return (
     <div style={{ position: 'relative', width: size, height: size, margin: '0 auto' }}>
-      <img src={url} alt={`QR: ${value}`} width={size} height={size} style={{ display: 'block' }} />
+      {url ? <img src={url} alt={`QR: ${value}`} width={size} height={size} style={{ display: 'block' }} /> : <div style={{ width: size, height: size, background: '#fff' }} />}
       {showLogo && (
         <div
           style={{
@@ -202,10 +213,7 @@ export async function renderQrCardCanvas(member, qrValue, { width = 700, height 
 
   const [logoImg, qrImg] = await Promise.all([
     loadImage(logo).catch(() => null),
-    loadImage(
-      `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(qrValue)}&size=700x700&margin=12&ecc=H`,
-      'anonymous'
-    ),
+    qrDataUrl(qrValue, 700, 3).then((u) => loadImage(u)),
   ]);
 
   if (logoImg) {
@@ -350,10 +358,7 @@ export async function renderQrTileCanvas(member, qrValue, { width = 500, height 
 
   const [logoImg, qrImg] = await Promise.all([
     loadImage(logo).catch(() => null),
-    loadImage(
-      `https://api.qrserver.com/v1/create-qr-code/?data=${encodeURIComponent(qrValue)}&size=700x700&margin=12&ecc=H`,
-      'anonymous'
-    ),
+    qrDataUrl(qrValue, 700, 3).then((u) => loadImage(u)),
   ]);
 
   ctx.textAlign = 'center';
