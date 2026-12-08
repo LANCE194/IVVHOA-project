@@ -98,8 +98,23 @@ into a new database — printed QR passes keep working. To do the same for the w
 **Settings → Data & Storage → Import database file…**, or `npm run import-database --prefix backend -- "C:\path\to\old\ivgva.db"`.
 The old version's *contributions* feature has no equivalent here; those records stay in the kept file.
 
-Upgrading an older installation: the old `admin@ivgva.local` / `treasurer@…` / `secretary@…` accounts keep
-working, but anyone still on the old printed default password is forced to change it at next login.
+### Default officer accounts
+Every officers' desktop has these accounts (created automatically on a new installation, no setup screen):
+
+| Role | Username | Password |
+|---|---|---|
+| President | `admin@ivgva.local` | `ChangeMe123!` |
+| Secretary | `secretary@ivgva.local` | `Secretary123!` |
+| Treasurer | `treasurer@ivgva.local` | `Treasurer123!` |
+
+* Signing in with them does not force a password change. A password changed later (Change my password, or
+  Settings → User Accounts) is kept — new installs and upgrades never overwrite it.
+* Forgot a password? Close the app and run `npm run reset-default-officers --prefix backend -- "%APPDATA%\ivvhoa-attendtrack-desktop\data\ivgva.db"`
+  to put all three back to the defaults (also unlocks and re-activates them; the change syncs to other PCs).
+* A second PC installed before it is connected to Turso uses the cloud's officer accounts once connected
+  (no duplicates). The member website never accepts officer logins.
+* These passwords are published here: on a computer others can use, change them. `DEFAULT_OFFICER_ACCOUNTS=false`
+  turns this off and brings back the first-run setup screen.
 
 ## Database: better-sqlite3 + Turso
 

@@ -24,7 +24,9 @@ router.post('/now', async (req, res) => {
 
 router.put('/config', async (req, res) => {
   const { url, authToken } = req.body || {};
-  if (typeof url !== 'string' || !/^(libsql|https?|wss?):\/\//.test(url.trim())) {
+  // file: URLs (a local libSQL file) only for automated tests.
+  const allowed = process.env.ALLOW_FILE_SYNC_URL === 'true' ? /^(libsql|https?|wss?):\/\/|^file:/ : /^(libsql|https?|wss?):\/\//;
+  if (typeof url !== 'string' || !allowed.test(url.trim())) {
     return res.status(400).json({ error: 'Enter your Turso database URL (starts with libsql://).' });
   }
   try {

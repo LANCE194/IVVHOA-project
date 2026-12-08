@@ -147,3 +147,5 @@ A janitor runs every 10 min: purges expired temp entries, used/expired reset tok
 - [x] Data safety: synchronous=FULL; website confirms saves only after Turso has them; drafts (chat, member,
       event forms) kept locally + on the server through refresh/logout/crash; desktop backend auto-restart, page
       crash reload, stable local port; offline scans flushed from any page; crash tests in `npm run e2e` (42 checks).
+- [x] Default officer accounts kept on purpose (admin@/secretary@/treasurer@ivgva.local): created on new officer
+      installs, no forced change, `npm run reset-default-officers`; offline second PCs merge with the cloud's accounts.

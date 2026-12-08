@@ -5,6 +5,7 @@ import { startJanitor, stopJanitor } from './services/janitor.js';
 import { scheduler } from './services/scheduler.js';
 import { setupAllowedHere } from './services/portal.js';
 import { createApp } from './app.js';
+import { ensureDefaultOfficerAccounts } from './services/defaultAccounts.js';
 
 // 1. Local database schema (tracked migrations, run once each).
 const applied = runMigrations();
@@ -17,6 +18,28 @@ const sync = await tursoSync.start();
 console.log(sync.enabled
   ? `[sync] Turso replication ${sync.bootstrapped ? 'active' : 'starting (offline or still connecting)'}`
   : '[sync] Turso not configured — running local-only (configure in Settings → Cloud Sync)');
+
+// 2b. Officers' installations always have the default officer accounts
+//     (created on a new install; never on the member website). Retried until a
+//     device linked to Turso has downloaded the cloud's accounts.
+function ensureOfficers() {
+  try {
+    const r = ensureDefaultOfficerAccounts({
+      waitingForCloud: tursoSync.isConfigured() && !tursoSync.isBootstrapped(),
+      cloudConnected: tursoSync.isConfigured() && tursoSync.isBootstrapped()
+    });
+    if (r.created?.length) console.log(`[accounts] default officer accounts created: ${r.created.join(', ')}`);
+    if (r.unflagged?.length) console.log(`[accounts] default passwords no longer forced to change: ${r.unflagged.join(', ')}`);
+    return !r.skipped;
+  } catch (err) {
+    console.warn('[accounts] could not check default officer accounts:', err.message);
+    return false;
+  }
+}
+if (!ensureOfficers()) {
+  const retry = setInterval(() => { if (ensureOfficers()) clearInterval(retry); }, 30_000);
+  retry.unref?.();
+}
 
 // 3. Temporary-data housekeeping + daily local backups.
 startJanitor();

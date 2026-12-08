@@ -14,6 +14,7 @@
     "sync": "node scripts/sync-now.js",
     "test": "vitest run",
     "e2e": "node scripts/e2e-two-installations.mjs",
+    "reset-default-officers": "node scripts/reset-default-officers.mjs",
     "import-database": "node scripts/import-database.js"
   },
   "dependencies": {

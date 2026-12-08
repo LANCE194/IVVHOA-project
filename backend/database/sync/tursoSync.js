@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { seededDefaultUserIds, dropSeededDefaultUsers } from '../../services/defaultAccounts.js';
 import { createClient } from '@libsql/client/web';
 import { db } from '../db.js';
 import { syncConfig } from '../../config/db.config.js';
@@ -287,11 +288,15 @@ class TursoSync {
 
     const maxRs = await this.client.execute('SELECT COALESCE(MAX(seq), 0) FROM _changes');
     const remoteMaxSeq = Number(maxRs.rows[0][0]);
-    const localUsers = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+    // The default officer accounts a new desktop creates for itself don't count
+    // as data: the cloud's own officer accounts replace them.
+    const seeded = seededDefaultUserIds();
+    const localUsers = db.prepare('SELECT COUNT(*) AS c FROM users').get().c - seeded.length;
 
     meta.set('last_pulled_seq', 0);
     if (localUsers === 0 && remoteMaxSeq > 0) {
       // New device / fresh web server: copy the cloud data down first.
+      if (seeded.length) dropSeededDefaultUsers();
       await this.fullPull();
       meta.set('last_pulled_seq', remoteMaxSeq);
     } else {
@@ -459,6 +464,10 @@ class TursoSync {
 
   // Validates credentials without saving them.
   async test(url, authToken) {
+    // file: URLs (tests only) need the Node client instead of the web one.
+    if (String(url).startsWith('file:') && this.createClient === createClient) {
+      this.createClient = (await import('@libsql/client')).createClient;
+    }
     const client = this.createClient({ url, authToken: authToken || undefined });
     try {
       await client.execute('SELECT 1');

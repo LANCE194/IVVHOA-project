@@ -15,7 +15,10 @@ export function up(db) {
 }
 
 // Also used when importing a database from an older version.
+// Since 1.3 the default officer passwords are kept on purpose
+// (DEFAULT_OFFICER_ACCOUNTS, on by default), so nothing is flagged then.
 export function flagLegacyDefaultPasswords(db) {
+  if (process.env.DEFAULT_OFFICER_ACCOUNTS !== 'false') return 0;
   const users = db.prepare("SELECT id, password_hash FROM users WHERE email LIKE '%@ivgva.local'").all();
   const flag = db.prepare('UPDATE users SET must_change_password = 1 WHERE id = ?');
   let flagged = 0;
