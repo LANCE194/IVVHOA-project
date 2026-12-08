@@ -16,11 +16,11 @@ import { setupAllowedHere } from './portal.js';
 // back the first-run setup screen instead.
 export const DEFAULT_OFFICERS = [
   { username: 'president', role: 'admin', fullName: 'President', envKey: 'DEFAULT_OFFICER_PASSWORD_PRESIDENT',
-    passwordHash: '$2a$12$xdGwDvvCSAxfGt2m43cyQ.zKEuzwiYuz3y18gHwS7k2DtXKXtseua' },
+    passwordHash: '$2a$12$w2KsCJAw7GkJW6YwEhRmfeEMzfxiMqj.3akImusOcnGJJ1sq7s6.m' },
   { username: 'secretary', role: 'secretary', fullName: 'Secretary', envKey: 'DEFAULT_OFFICER_PASSWORD_SECRETARY',
-    passwordHash: '$2a$12$p7KS9zmWZsqsGtEtjCB1Eu6AeyMFRk7T5ByMsmkuvRvwD/7wx/.TS' },
+    passwordHash: '$2a$12$RTzXoesBXA0cnKPmdUynCOLLT9z8kFWLM.V3AOEYKiXTSFkwhJKa2' },
   { username: 'treasurer', role: 'treasurer', fullName: 'Treasurer', envKey: 'DEFAULT_OFFICER_PASSWORD_TREASURER',
-    passwordHash: '$2a$12$/sAH7jasVZwGnxz2LtZh3Od2GY.z8U8VDovI6Ez/80aStyUPFKyyW' }
+    passwordHash: '$2a$12$deyFQjjuDI182yYxe3JDEuem/DpALRELouh1pbDnu9tq4nA7HzovG' }
 ];
 
 function defaultHash(d) {
