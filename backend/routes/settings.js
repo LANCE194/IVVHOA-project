@@ -9,7 +9,7 @@ const router = Router();
 router.use(authGuard);
 
 // Reading settings is allowed for any authenticated user (e.g. the member
-// portal applies the saved UI font size). Writing stays admin-only.
+// portal applies the saved UI font size).
 // Non-admins only ever see this allow-list, so a secret saved under any other
 // key (SMTP password, old SMS API keys, …) can never leak to them.
 const PUBLIC_KEYS = ['penalty_late_amount', 'penalty_absent_amount', 'penalty_currency', 'session_checkin_window_min',
@@ -26,22 +26,26 @@ router.get('/', roleCheck(['admin', 'secretary', 'treasurer', 'member']), (req, 
   res.json({ settings });
 });
 
-router.put('/', roleCheck(['admin']), (req, res) => {
+// Admin changes everything; secretary and treasurer only their font size.
+router.put('/', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {
+  const body = req.user.role === 'admin'
+    ? (req.body || {})
+    : (req.body?.ui_font_size !== undefined ? { ui_font_size: req.body.ui_font_size } : {});
   for (const key of NUMERIC_KEYS) {
-    if (req.body?.[key] === undefined) continue;
-    const n = Number(req.body[key]);
-    if (String(req.body[key]).trim() === '' || !Number.isFinite(n) || n < 0) {
+    if (body[key] === undefined) continue;
+    const n = Number(body[key]);
+    if (String(body[key]).trim() === '' || !Number.isFinite(n) || n < 0) {
       return res.status(400).json({ error: `${key.replace(/_/g, ' ')} must be a number of 0 or more.` });
     }
   }
-  const updated = Settings.setMany(req.body, req.user.id);
+  const updated = Settings.setMany(body, req.user.id);
 
   AuditLog.record({
     userId: req.user.id,
     action: 'settings_update',
     targetType: 'settings',
     targetId: 'global',
-    details: Object.fromEntries(Object.entries(req.body || {}).map(([k, v]) => [k, SECRET_KEYS.includes(k) ? '••••' : v]))
+    details: Object.fromEntries(Object.entries(body).map(([k, v]) => [k, SECRET_KEYS.includes(k) ? '••••' : v]))
   });
 
   res.json({ settings: updated });

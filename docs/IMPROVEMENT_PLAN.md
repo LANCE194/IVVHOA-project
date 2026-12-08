@@ -136,9 +136,10 @@ A janitor runs every 10 min: purges expired temp entries, used/expired reset tok
       pin, unsend, remove (moderators), delete for me, clear chat, mute, search, pinned/files tabs, read receipts,
       up to 10 files × 10 MB per message; works across the desktop app and the website through Turso sync.
 - [x] QR passes delivered via Messenger; QR images generated locally (no outside QR service).
-- [x] Gaps closed: archive delete, penalty waive UI (with reason), guest log on Live Attendance, manual
-      auto-archive, open upcoming events from the list, member Home page routed, officer member-profile for
-      secretary/treasurer, admin-only buttons hidden from other roles, "President" shown in the header.
+- [x] Gaps closed: member Home page routed, officer member-profile for secretary/treasurer (sections a role
+      can't read are hidden), admin-only buttons hidden from other roles, "President" shown in the header,
+      waiving a penalty requires a reason and refuses paid penalties. Merged with main's officer features
+      (contributions, treasurer dashboard, penalty payments, archive file vault).
 - [x] Security: CSP/COOP/CORP/HSTS, no-store API, global API rate limit, settings allow-list for non-admins,
       sandboxed downloads, blocked dangerous uploads, devtools/console blocked in production, Electron DevTools and
       menu disabled, webviews blocked, permission handler, no source maps or console logs in the build.

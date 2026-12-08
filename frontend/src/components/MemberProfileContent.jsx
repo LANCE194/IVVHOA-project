@@ -1,6 +1,26 @@
 import React from 'react';
 import PenaltyBadge from './PenaltyBadge.jsx';
 
+const PENALTY_STATUS_LABELS = {
+  unpaid: 'Unpaid',
+  partial: 'Partial',
+  paid: 'Paid',
+  waived: 'Waived',
+};
+
+function PenaltyStatusBadge({ status }) {
+  const label = PENALTY_STATUS_LABELS[status] || 'Unpaid';
+  const flatClass =
+    status === 'paid'
+      ? 'badge-flat badge-flat-success'
+      : status === 'partial'
+        ? 'badge-flat badge-flat-warning'
+        : status === 'waived'
+          ? 'badge-flat badge-flat-info'
+          : 'badge-flat badge-flat-danger';
+  return <span className={flatClass}>{label}</span>;
+}
+
 const SECTION_HEADER_STYLE = {
   fontSize: 11,
   fontWeight: 700,
@@ -15,6 +35,35 @@ const SECTION_STYLE = {
   border: '1px solid var(--ivgva-border)',
   borderRadius: 'var(--ivgva-radius-md)',
   padding: 16
+};
+
+const TABLE_WRAPPER_STYLE = {
+  overflowX: 'auto',
+  WebkitOverflowScrolling: 'touch'
+};
+
+const TABLE_STYLE = {
+  width: '100%',
+  borderCollapse: 'collapse',
+  fontSize: 13,
+  minWidth: 480
+};
+
+const TH_STYLE = {
+  padding: '10px 12px',
+  textAlign: 'left',
+  fontWeight: 600,
+  whiteSpace: 'nowrap'
+};
+
+const TD_STYLE = {
+  padding: '10px 12px'
+};
+
+const EMPTY_ROW_STYLE = {
+  padding: 16,
+  color: 'var(--ivgva-muted)',
+  textAlign: 'center'
 };
 
 function getInitials(fullName) {
@@ -37,7 +86,29 @@ function StatCard({ label, value, tone }) {
   );
 }
 
-export default function MemberProfileContent({ member, attendance, penalties, balance }) {
+function ProfileTable({ caption, columns, rows, emptyMessage, colSpan }) {
+  return (
+    <div style={TABLE_WRAPPER_STYLE}>
+      <table style={TABLE_STYLE} aria-label={caption}>
+        <thead>
+          <tr style={{ textAlign: 'left', background: 'var(--ivgva-surface-muted)' }}>
+            {columns.map((col) => (
+              <th key={col} style={TH_STYLE} scope="col">{col}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows}
+          {rows.length === 0 && (
+            <tr><td colSpan={colSpan} style={EMPTY_ROW_STYLE}>{emptyMessage}</td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export default function MemberProfileContent({ member, attendance, penalties, balance, contributions }) {
   const attended = attendance.filter((a) => a.status !== 'absent').length;
   const rate = attendance.length > 0 ? Math.round((attended / attendance.length) * 100) : 0;
   const isActive = member.status === 'active';
@@ -80,63 +151,76 @@ export default function MemberProfileContent({ member, attendance, penalties, ba
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(160px, 1fr))`, gap: 12, marginBottom: 20 }}>
+      <div role="group" aria-label="Member statistics" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginBottom: 20 }}>
         <StatCard label="Sessions" value={attendance.length} tone="green" />
         <StatCard label="Attendance Rate" value={`${rate}%`} tone="green" />
         {penalties && <StatCard label="Outstanding Balance" value={`₱${balance}`} tone={balance > 0 ? 'red' : 'green'} />}
       </div>
 
-      <h4 style={{ ...SECTION_HEADER_STYLE, marginBottom: 12 }}>Attendance History</h4>
-      <div style={{ ...SECTION_STYLE, padding: 0, marginBottom: 20, overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead>
-            <tr style={{ textAlign: 'left', background: 'var(--ivgva-surface-muted)' }}>
-              <th style={{ padding: '10px 12px' }}>Session</th>
-              <th style={{ padding: '10px 12px' }}>Check In</th>
-              <th style={{ padding: '10px 12px' }}>Check Out</th>
-              <th style={{ padding: '10px 12px' }}>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {attendance.map((a, index) => (
+      <section aria-label="Attendance history" style={{ marginBottom: 20 }}>
+        <h4 style={{ ...SECTION_HEADER_STYLE, marginBottom: 12 }}>Attendance History</h4>
+        <div style={{ ...SECTION_STYLE, padding: 0, overflow: 'hidden' }}>
+          <ProfileTable
+            caption="Attendance history"
+            columns={['Session', 'Check In', 'Check Out', 'Status']}
+            colSpan={4}
+            emptyMessage="No attendance records."
+            rows={attendance.map((a, index) => (
               <tr key={a.id} style={{ borderBottom: '1px solid var(--ivgva-border)', background: index % 2 ? 'var(--ivgva-panel-muted)' : 'transparent' }}>
-                <td style={{ padding: '10px 12px' }}>{a.session_name || a.session_id}</td>
-                <td style={{ padding: '10px 12px' }}>{a.check_in_at ? new Date(a.check_in_at).toLocaleString() : '—'}</td>
-                <td style={{ padding: '10px 12px' }}>{a.check_out_at ? new Date(a.check_out_at).toLocaleString() : '—'}</td>
-                <td style={{ padding: '10px 12px' }}><PenaltyBadge status={a.status} /></td>
+                <td style={TD_STYLE}>{a.session_name || a.session_id}</td>
+                <td style={TD_STYLE}>{a.check_in_at ? new Date(a.check_in_at).toLocaleString() : '—'}</td>
+                <td style={TD_STYLE}>{a.check_out_at ? new Date(a.check_out_at).toLocaleString() : '—'}</td>
+                <td style={TD_STYLE}><PenaltyBadge status={a.status} /></td>
               </tr>
             ))}
-            {attendance.length === 0 && <tr><td colSpan={4} style={{ padding: 16, color: 'var(--ivgva-muted)' }}>No records yet.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+          />
+        </div>
+      </section>
 
-      {penalties && (<>
-      <h4 style={{ ...SECTION_HEADER_STYLE, marginBottom: 12 }}>Penalties</h4>
-      <div style={{ ...SECTION_STYLE, padding: 0, overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-          <thead>
-            <tr style={{ textAlign: 'left', background: 'var(--ivgva-surface-muted)' }}>
-              <th style={{ padding: '10px 12px' }}>Reason</th>
-              <th style={{ padding: '10px 12px' }}>Amount</th>
-              <th style={{ padding: '10px 12px' }}>Paid</th>
-              <th style={{ padding: '10px 12px' }}>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {penalties.map((p, index) => (
+      {penalties && (
+      <section aria-label="Penalties" style={{ marginBottom: 20 }}>
+        <h4 style={{ ...SECTION_HEADER_STYLE, marginBottom: 12 }}>Penalties</h4>
+        <div style={{ ...SECTION_STYLE, padding: 0, overflow: 'hidden' }}>
+          <ProfileTable
+            caption="Penalties"
+            columns={['Reason', 'Amount', 'Paid', 'Status']}
+            colSpan={4}
+            emptyMessage="No penalties recorded."
+            rows={penalties.map((p, index) => (
               <tr key={p.id} style={{ borderBottom: '1px solid var(--ivgva-border)', background: index % 2 ? 'var(--ivgva-panel-muted)' : 'transparent' }}>
-                <td style={{ padding: '10px 12px', textTransform: 'capitalize' }}>{p.reason}</td>
-                <td style={{ padding: '10px 12px' }}>₱{p.amount}</td>
-                <td style={{ padding: '10px 12px' }}>₱{p.amount_paid}</td>
-                <td style={{ padding: '10px 12px' }}><PenaltyBadge status={p.status === 'paid' || p.status === 'waived' ? 'present' : p.status === 'partial' ? 'late' : 'absent'} /></td>
+                <td style={{ ...TD_STYLE, textTransform: 'capitalize' }}>{p.reason}</td>
+                <td style={TD_STYLE}>₱{p.amount}</td>
+                <td style={TD_STYLE}>₱{p.amount_paid}</td>
+                <td style={TD_STYLE}><PenaltyStatusBadge status={p.status} /></td>
               </tr>
             ))}
-            {penalties.length === 0 && <tr><td colSpan={4} style={{ padding: 16, color: 'var(--ivgva-muted)' }}>No penalties.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      </>)}
+          />
+        </div>
+      </section>
+      )}
+
+      {contributions && (
+      <section aria-label="Contributions">
+        <h4 style={{ ...SECTION_HEADER_STYLE, marginBottom: 12 }}>Contributions</h4>
+        <div style={{ ...SECTION_STYLE, padding: 0, overflow: 'hidden' }}>
+          <ProfileTable
+            caption="Contributions"
+            columns={['Purpose', 'Amount', 'Method', 'Reference No', 'Date']}
+            colSpan={5}
+            emptyMessage="No contributions recorded."
+            rows={contributions.map((c, index) => (
+              <tr key={c.id} style={{ borderBottom: '1px solid var(--ivgva-border)', background: index % 2 ? 'var(--ivgva-panel-muted)' : 'transparent' }}>
+                <td style={TD_STYLE}>{c.purpose || '—'}</td>
+                <td style={TD_STYLE}>₱{c.amount}</td>
+                <td style={{ ...TD_STYLE, textTransform: 'capitalize' }}>{c.method}</td>
+                <td style={TD_STYLE}>{c.reference_no || '—'}</td>
+                <td style={TD_STYLE}>{new Date(c.created_at).toLocaleDateString()}</td>
+              </tr>
+            ))}
+          />
+        </div>
+      </section>
+      )}
     </div>
   );
 }

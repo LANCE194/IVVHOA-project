@@ -31,9 +31,9 @@ export default function SessionCreate() {
         latePenaltyAmount: form.latePenaltyAmount === '' ? null : Number(form.latePenaltyAmount),
         absentPenaltyAmount: form.absentPenaltyAmount === '' ? null : Number(form.absentPenaltyAmount)
       };
-      const { session } = await api.createSession(payload);
+      await api.createSession(payload);
       await draft.clear();
-      navigate(`/sessions/${session.id}/manage`);
+      navigate('/sessions');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -55,7 +55,7 @@ export default function SessionCreate() {
           value={form.description} onChange={(e) => set('description', e.target.value)} />
 
         <label style={{ fontSize: 13, fontWeight: 600 }}>Scheduled to start</label>
-        <input className="input" type="datetime-local" style={{ margin: '6px 0 14px' }}
+        <input className="input" type="date" style={{ margin: '6px 0 14px' }}
           value={form.scheduledStart} onChange={(e) => set('scheduledStart', e.target.value)} required />
 
         <label style={{ fontSize: 13, fontWeight: 600 }}>Time In</label>

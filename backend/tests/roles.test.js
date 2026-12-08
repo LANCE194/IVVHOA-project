@@ -37,25 +37,28 @@ const MATRIX = [
   ['POST', '/members', { fullName: 'X Y' }, [P]],
   ['DELETE', '/members', { confirm: false }, [P]],
   ['GET', '/sessions', undefined, [P, S, T]],
-  ['POST', '/sessions', {}, [P]],
+  ['POST', '/sessions', {}, [P, S]],
   ['POST', '/sessions/nope/open', undefined, [P, S]],
   ['POST', '/sessions/nope/close', undefined, [P, S]],
-  ['DELETE', '/sessions/nope', undefined, [P]],
+  ['DELETE', '/sessions/nope', undefined, [P, S]],
   ['GET', '/attendance/session/nope', undefined, [P, S]],
   ['POST', '/attendance/check-in', {}, [P, S]],
-  ['GET', '/guests/session/nope', undefined, [P, S]],
-  ['GET', '/payments/penalties', undefined, [P, T]],
+  ['GET', '/payments/penalties', undefined, [P, S, T]],
   ['POST', '/payments/penalties', {}, [P, T]],
   ['POST', '/payments/penalties/nope/waive', { reason: 'x' }, [P, T]],
-  ['POST', '/payments', {}, [P, T]],
-  ['GET', '/reports/penalties', undefined, [P, T]],
-  ['GET', '/analytics/yearly?year=2026', undefined, [P, T]],
-  ['GET', '/archive', undefined, [P]],
-  ['DELETE', '/archive/nope', undefined, [P]],
-  ['GET', '/audit', undefined, [P]],
+  ['POST', '/payments/penalties/nope/pay', { amount: 1 }, [P, T]],
+  ['GET', '/contributions', undefined, [P, S, T]],
+  ['POST', '/contributions', {}, [P, T]],
+  ['POST', '/contribution-purposes', {}, [P, T]],
+  ['GET', '/treasurer-dashboard/summary', undefined, [P, T]],
+  ['GET', '/reports/penalties', undefined, [P, S, T]],
+  ['GET', '/analytics/yearly?year=2026', undefined, [P, S, T]],
+  ['GET', '/archive/files', undefined, [P, S, T]],
+  ['DELETE', '/archive/files/nope', undefined, [P, S, T]],
+  ['GET', '/audit', undefined, [P, S]],
   ['GET', '/users', undefined, [P]],
   ['POST', '/users', {}, [P]],
-  ['PUT', '/settings', { ui_font_size: '14' }, [P]],
+  ['PUT', '/settings', { ui_font_size: '14' }, [P, S, T]], // officers: font size only
   ['GET', '/settings', undefined, ALL],
   ['GET', '/sync/status', undefined, [P]],
   ['GET', '/backup/list', undefined, [P]],
@@ -84,6 +87,16 @@ describe('role restrictions (president, secretary, treasurer, member)', () => {
       const s = (await t.call('GET', '/settings', { token: tok[role] })).data.settings;
       expect(Object.keys(s).some((k) => k.startsWith('email_') && k !== 'email_enabled')).toBe(false);
     }
+  });
+
+  it('secretary and treasurer can only change their font size', async () => {
+    const before = (await t.call('GET', '/settings', { token: tok[P] })).data.settings.penalty_late_amount;
+    for (const role of [S, T]) {
+      await t.call('PUT', '/settings', { token: tok[role], body: { penalty_late_amount: '999', ui_font_size: '15' } });
+    }
+    const after = (await t.call('GET', '/settings', { token: tok[P] })).data.settings;
+    expect(after.penalty_late_amount).toBe(before);
+    expect(String(after.ui_font_size)).toBe('15');
   });
 
   it('a member can only read their own penalties', async () => {

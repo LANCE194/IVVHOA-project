@@ -19,12 +19,13 @@ export const paths = {
   storageDir,
   backupDir: path.join(storageDir, 'backups'),
   uploadTmpDir: path.join(storageDir, 'tmp-uploads'),
+  archiveDir: path.join(storageDir, 'archived-files'),
   migrationsDir: path.join(backendRoot, 'database', 'migrations'),
   frontendDist: process.env.FRONTEND_DIST
     ? path.resolve(backendRoot, process.env.FRONTEND_DIST)
     : path.resolve(backendRoot, '..', 'frontend', 'dist')
 };
 
-for (const dir of [paths.storageDir, paths.backupDir, paths.uploadTmpDir]) {
+for (const dir of [paths.storageDir, paths.backupDir, paths.uploadTmpDir, paths.archiveDir]) {
   fs.mkdirSync(dir, { recursive: true });
 }

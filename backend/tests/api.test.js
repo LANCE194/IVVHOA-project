@@ -142,11 +142,20 @@ describe('attendance → penalties → payments', () => {
     const { penalties } = (await t.call('GET', '/payments/penalties', { token: adminToken })).data;
     const p = penalties.find((x) => x.member_id === absentMemberId);
     expect(p.amount).toBe(200);
-    expect((await t.call('POST', '/payments', { token: adminToken, body: { penaltyId: p.id, amount: -5, method: 'cash' } })).status).toBe(400);
-    expect((await t.call('POST', '/payments', { token: adminToken, body: { penaltyId: p.id, amount: 500, method: 'cash' } })).status).toBe(400);
-    const ok = await t.call('POST', '/payments', { token: adminToken, body: { penaltyId: p.id, amount: '200', method: 'gcash' } });
-    expect(ok.status).toBe(201);
-    expect(ok.data.penalty.status).toBe('paid');
+    const pay = (body) => t.call('POST', `/payments/penalties/${p.id}/pay`, { token: adminToken, body });
+    expect((await pay({ amount: -5, method: 'cash' })).status).toBe(400);
+    expect((await pay({ amount: 500, method: 'cash' })).status).toBe(400);
+    const part = await pay({ amount: '50', method: 'gcash' });
+    expect(part.status).toBe(200);
+    expect(part.data.penalty).toMatchObject({ status: 'partial', amount_paid: 50 });
+    const rest = await pay({ amount: 150, method: 'cash' });
+    expect(rest.data.penalty).toMatchObject({ status: 'paid', amount_paid: 200 });
+
+    // Voiding a payment puts the balance back.
+    const { payments } = (await t.call('GET', `/payments/penalties/payments?ids=${p.id}`, { token: adminToken })).data;
+    expect(payments).toHaveLength(2);
+    const voided = await t.call('DELETE', `/payments/penalties/payments/${payments[0].id}`, { token: adminToken });
+    expect(voided.data.penalty).toMatchObject({ status: 'partial', amount_paid: 150 });
   });
 
   it('includes sessions held on the 31st in monthly analytics', async () => {

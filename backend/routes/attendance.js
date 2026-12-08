@@ -86,8 +86,9 @@ router.post('/check-out', roleCheck(['admin', 'secretary']), timeWindow, (req, r
 });
 
 // Manual correction of a single record (Edit Record modal on the live
-// attendance page) — status and/or timestamps.
-router.put('/:id', roleCheck(['admin', 'secretary']), (req, res) => {
+// attendance page) — status and/or timestamps. Admin-only: secretaries
+// may scan members in/out but cannot rewrite existing records.
+router.put('/:id', roleCheck(['admin']), (req, res) => {
   const { status, checkInAt, checkOutAt } = req.body;
   const record = Attendance.update(req.params.id, { status, checkInAt, checkOutAt });
   if (!record) return res.status(404).json({ error: 'Attendance record not found.' });
@@ -104,7 +105,8 @@ router.put('/:id', roleCheck(['admin', 'secretary']), (req, res) => {
 });
 
 // Undo a scan — removes the record entirely so the member can scan again.
-router.delete('/:id', roleCheck(['admin', 'secretary']), (req, res) => {
+// Admin-only for the same reason as PUT above.
+router.delete('/:id', roleCheck(['admin']), (req, res) => {
   const result = Attendance.delete(req.params.id);
   if (!result.deleted) return res.status(404).json({ error: 'Attendance record not found.' });
 

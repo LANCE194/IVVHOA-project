@@ -4,7 +4,9 @@
 export const LOCAL_ONLY = new Set([
   'schema_migrations',
   'temp_store',
-  'password_resets'
+  'password_resets',
+  // Uploaded files stay on the computer that uploaded them, so their index does too.
+  'archive_files'
 ]);
 
 export function isInternal(name) {

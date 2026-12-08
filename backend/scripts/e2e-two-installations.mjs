@@ -264,7 +264,7 @@ async function main() {
   // ── 5. Restrictions on the live servers ───────────────────────────────────
   console.log('\n5. Restrictions');
   check('treasurer cannot close events', (await D('POST', `/sessions/${s.data.session.id}/close`, { token: officers.treasurer.token })).status === 403);
-  check('secretary cannot see penalties', (await D('GET', '/payments/penalties', { token: officers.secretary.token })).status === 403);
+  check('secretary cannot record payments', (await D('POST', '/payments/penalties/nope/pay', { token: officers.secretary.token, body: { amount: 1 } })).status === 403);
   check('member cannot list members', (await W('GET', '/members', { token: mariaTok })).status === 403);
   check('member cannot read someone else\'s chat file', (await W('GET', `/messenger/files/${fileId}`, { token: (await signIn(W, slip(m2.data.member.id).username, slip(m2.data.member.id).password, 'PedroPass2026')).token })).status === 404);
   check('forged token rejected', (await W('GET', '/me/attendance', { token: 'eyJhbGciOiJIUzI1NiJ9.e30.forged' })).status === 401);

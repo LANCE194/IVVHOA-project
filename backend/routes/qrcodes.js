@@ -9,7 +9,9 @@ const router = Router();
 
 router.use(authGuard);
 
-router.get('/member/:memberId', roleCheck(['admin']), (req, res) => {
+// Read-only fetch of a member's active QR — secretaries can view/print
+// codes but generation/renewal below stays admin-only.
+router.get('/member/:memberId', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {
   const qr = db.prepare('SELECT * FROM qr_codes WHERE member_id = ? AND is_active = 1').get(req.params.memberId);
   if (!qr) return res.status(404).json({ error: 'No active QR code for this member.' });
   res.json({ qrCode: qr });

@@ -51,14 +51,14 @@ beforeAll(() => {
   }
 
   db.prepare(`
-    INSERT INTO penalties (id, member_id, session_id, attendance_id, reason, amount, amount_paid, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('p-alice', 'm-alice', 's-clearance', 'a-alice', 'absent', 100, 0, 'unpaid');
+    INSERT INTO penalties (id, member_id, session_id, attendance_id, reason, amount)
+    VALUES (?, ?, ?, ?, ?, ?)
+  `).run('p-alice', 'm-alice', 's-clearance', 'a-alice', 'absent', 100);
 
   db.prepare(`
-    INSERT INTO penalties (id, member_id, session_id, attendance_id, reason, amount, amount_paid, status, archived)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('p-frank-archived', 'm-frank', 's-committee', 'a-frank', 'absent', 200, 0, 'unpaid', 1);
+    INSERT INTO penalties (id, member_id, session_id, attendance_id, reason, amount, archived)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run('p-frank-archived', 'm-frank', 's-committee', 'a-frank', 'absent', 200, 1);
 });
 
 describe('Penalty.findAbsencesBySession', () => {
@@ -79,8 +79,6 @@ describe('Penalty.findAbsencesBySession', () => {
     const alice = result.find(r => r.full_name === 'Alice Abent');
     expect(alice.penalty_id).toBe('p-alice');
     expect(alice.amount).toBe(100);
-    expect(alice.amount_paid).toBe(0);
-    expect(alice.penalty_status).toBe('unpaid');
   });
 
   it('uses session absent_penalty_amount when no penalty exists', () => {
@@ -88,8 +86,6 @@ describe('Penalty.findAbsencesBySession', () => {
     const diana = result.find(r => r.full_name === 'Diana Delinquent');
     expect(diana.penalty_id).toBeNull();
     expect(diana.amount).toBe(100);
-    expect(diana.amount_paid).toBe(0);
-    expect(diana.penalty_status).toBe('unpaid');
   });
 
   it('falls back to default amount when session absent_penalty_amount is null', () => {

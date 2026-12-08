@@ -43,6 +43,7 @@ Thumbs.db
 
 # Electron portable runtime (large binary)
 runtime/
+.devswarm-temp/
 
 # Any other env files (keep the examples)
 .env

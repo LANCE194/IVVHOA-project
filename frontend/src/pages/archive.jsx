@@ -1,34 +1,40 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
 import DeleteConfirmationModal from '../components/DeleteConfirmationModal.jsx';
 
-/* ---------- Backup: Export / Import ----------
-   Export downloads the live database file directly. Import restores from
-   a previously exported file — after a successful import the backend
-   process needs to reopen the database, so this triggers an automatic
-   Electron backend restart when available, or asks for a manual app
-   restart otherwise (e.g. running as a plain web deployment). */
-function BackupCard() {
-  const fileInputRef = React.useRef(null);
-  const [exportState, setExportState] = useState('idle'); // idle | loading | error
-  const [exportError, setExportError] = useState('');
-  const [importState, setImportState] = useState('idle'); // idle | loading | error
-  const [importError, setImportError] = useState('');
-  const [pendingFile, setPendingFile] = useState(null);
+function formatSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
-  async function handleExportClick() {
-    setExportState('loading');
-    setExportError('');
+export default function Archive() {
+  const [files, setFiles] = useState([]);
+  const [filesLoading, setFilesLoading] = useState(false);
+  const [filesError, setFilesError] = useState('');
+  const [uploadState, setUploadState] = useState('idle');
+  const [uploadError, setUploadError] = useState('');
+  const [deletingFileId, setDeletingFileId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
+
+  const fileInputRef = useRef(null);
+
+  async function loadFiles() {
+    setFilesLoading(true);
+    setFilesError('');
     try {
-      await api.exportBackup();
-      setExportState('idle');
-    } catch (e) {
-      setExportState('error');
-      setExportError(e.message || 'Could not export backup.');
+      const { files: f } = await api.listArchiveFiles();
+      setFiles(f);
+    } catch (err) {
+      setFilesError(err.message);
+    } finally {
+      setFilesLoading(false);
     }
   }
 
-  function handleImportButtonClick() {
+  useEffect(() => { loadFiles(); }, []);
+
+  function handleImportClick() {
     fileInputRef.current?.click();
   }
 
@@ -37,153 +43,56 @@ function BackupCard() {
     e.target.value = '';
     if (!file) return;
 
-    const restorable = /\.xlsx$/i.test(file.name);
-    if (!restorable) {
-      setImportState('error');
-      setImportError(`"${file.name}" isn't a valid backup file — restore needs the .xlsx file from "Export Backup".`);
+    const allowed = /\.(csv|pdf|xls|xlsx|doc|docx)$/i;
+    if (!allowed.test(file.name)) {
+      setUploadState('error');
+      setUploadError('Unsupported file type. Allowed: csv, pdf, xls, xlsx, doc, docx.');
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setUploadState('error');
+      setUploadError('File too large. Maximum size: 25 MB.');
       return;
     }
 
-    setPendingFile(file);
+    setUploadState('loading');
+    setUploadError('');
+    try {
+      await api.uploadArchiveFile(file);
+      setUploadState('idle');
+      await loadFiles();
+    } catch (err) {
+      setUploadState('error');
+      setUploadError(err.message || 'Upload failed.');
+    }
   }
 
-  async function handleImportConfirm() {
-    if (!pendingFile) return;
-    setPendingFile(null);
-    setImportState('loading');
-    setImportError('');
+  async function handleDownload(file) {
+    if (!file || downloadingId === file.id) return;
+    setDownloadingId(file.id);
+    setFilesError('');
     try {
-      await api.importBackup(pendingFile);
-
-      if (window.electronAPI?.restartBackend) {
-        setImportState('restarting');
-        await window.electronAPI.restartBackend();
-        setTimeout(() => window.location.reload(), 1500);
-      } else {
-        setImportState('done');
-      }
-    } catch (e) {
-      setImportState('error');
-      setImportError(e.message || 'Could not import backup.');
+      await api.downloadArchiveFile(file.id, file.original_name);
+    } catch (err) {
+      setFilesError(err.message || `Could not download "${file.original_name}".`);
     } finally {
-      setPendingFile(null);
+      setDownloadingId(null);
     }
   }
 
-  return (
-    <div className="card" style={{ marginBottom: 16 }}>
-      <h3 style={{ marginTop: 0 }}>Backup — Export / Import</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
-        Export saves the full database as a single .xlsx file you can store anywhere. Import restores from a
-        previously exported .xlsx file — a safety copy of your current data is made automatically first.
-      </p>
-
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <button className="btn" onClick={handleExportClick} disabled={exportState === 'loading'} style={{ minWidth: 160 }}>
-          {exportState === 'loading' ? 'Exporting…' : 'Export Backup'}
-        </button>
-
-        <button
-          className="btn-outline"
-          onClick={handleImportButtonClick}
-          disabled={importState === 'loading' || importState === 'restarting'}
-          style={{ minWidth: 160 }}
-        >
-          {importState === 'loading' ? 'Uploading…'
-            : importState === 'restarting' ? 'Restarting app…'
-            : 'Import Backup'}
-        </button>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".xlsx"
-          onChange={handleFileSelected}
-          style={{ display: 'none' }}
-        />
-      </div>
-
-      <DeleteConfirmationModal
-        isOpen={pendingFile !== null}
-        onClose={() => setPendingFile(null)}
-        onConfirm={handleImportConfirm}
-        title="Restore Database"
-        message={pendingFile ? `Restore the database from "${pendingFile.name}"? Your current data will be safety-backed-up first, but everything since that backup was made will be replaced. This cannot be undone.` : ''}
-        confirmText="Restore"
-        cancelText="Cancel"
-      />
-
-      {exportState === 'error' && (
-        <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>{exportError}</p>
-      )}
-      {importState === 'error' && (
-        <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '10px 0 0' }}>{importError}</p>
-      )}
-      {importState === 'done' && (
-        <p style={{ fontSize: 12, color: 'var(--ivgva-success)', margin: '10px 0 0' }}>
-          Backup imported. Please close and reopen the app for the restored data to load.
-        </p>
-      )}
-    </div>
-  );
-}
-
-export default function Archive() {
-  const [archives, setArchives] = useState([]);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
-  const [restoringId, setRestoringId] = useState(null);
-
-  async function load() {
-    try {
-      const { archives } = await api.listArchives();
-      setArchives(archives);
-    } catch (err) {
-      setError(err.message);
-    }
+  async function handleDeleteFile(fileId) {
+    setDeletingFileId(fileId);
   }
 
-  useEffect(() => { load(); }, []);
-
-  async function handleRestore(sessionId) {
-    setRestoringId(sessionId);
-  }
-
-  async function handleRestoreConfirm() {
-    if (!restoringId) return;
-    const sid = restoringId;
-    setRestoringId(null);
+  async function handleDeleteFileConfirm() {
+    if (!deletingFileId) return;
+    const fid = deletingFileId;
+    setDeletingFileId(null);
     try {
-      await api.restoreSession(sid);
-      await load();
+      await api.deleteArchiveFile(fid);
+      await loadFiles();
     } catch (err) {
-      setError(err.message);
-    }
-  }
-
-  async function handleDeletePermanently(archiveId) {
-    setDeletingId(archiveId);
-    setError(null);
-    try {
-      await api.deleteArchive(archiveId);
-      await load();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setDeletingId(null);
-    }
-  }
-
-  async function handleAutoArchive() {
-    setBusy(true);
-    try {
-      const data = await api.runAutoArchive();
-      alert(`Auto-archive complete. ${data.archivedCount} event(s) archived.`);
-      await load();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
+      setFilesError(err.message);
     }
   }
 
@@ -191,65 +100,71 @@ export default function Archive() {
     <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <h1 style={{ margin: 0 }}>Archive</h1>
-        <button className="btn-outline" onClick={handleAutoArchive} disabled={busy}>
-          {busy ? 'Running…' : 'Run Auto-Archive'}
+        <button className="btn" onClick={handleImportClick} disabled={uploadState === 'loading'} style={{ minWidth: 140 }}>
+          {uploadState === 'loading' ? 'Uploading…' : 'Import File'}
         </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".csv,.pdf,.xls,.xlsx,.doc,.docx"
+          onChange={handleFileSelected}
+          style={{ display: 'none' }}
+        />
       </div>
 
-      {error && <p style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
+      <h3 style={{ marginBottom: 8 }}>Archived Reports</h3>
+      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
+        Every Reports download (Attendance, Penalties, Contributions, Combined — csv, pdf, excel, word) is automatically saved here with Download and Delete. Old files can also be imported manually for safekeeping.
+      </p>
 
-      <BackupCard />
+      {filesError && <p style={{ fontSize: 12, color: 'var(--ivgva-danger)' }}>{filesError}</p>}
+      {uploadError && <p style={{ fontSize: 12, color: 'var(--ivgva-danger)', margin: '0 0 10px' }}>{uploadError}</p>}
 
       <div className="card" style={{ padding: 0 }}>
-        {archives.map((a) => (
-          <div key={a.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', borderBottom: '1px solid var(--ivgva-border)' }}>
-            <div>
-              <strong>{a.session_name}</strong>
-              <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--ivgva-muted)' }}>
-                Event date: {new Date(a.scheduled_start).toLocaleDateString()} · Archived: {new Date(a.archived_at).toLocaleString()} · Reason: {a.reason}
-              </p>
+        {files.map((f) => (
+          <div key={f.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', borderBottom: '1px solid var(--ivgva-border)' }}>
+            <div style={{ overflow: 'hidden' }}>
+              <span style={{ fontSize: 16, marginRight: 8 }}>
+                {/\.pdf$/i.test(f.original_name) ? '📕' : /\.(csv|xls|xlsx)$/i.test(f.original_name) ? '📊' : '📄'}
+              </span>
+              <span style={{ fontWeight: 600 }}>{f.original_name}</span>
+              <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--ivgva-muted)' }}>
+                {formatSize(f.size)} · Uploaded: {new Date(f.uploaded_at).toLocaleString()}
+              </span>
+              {f.label && (
+                <p style={{ margin: '2px 0 0', fontSize: 12, color: 'var(--ivgva-muted)' }}>{f.label}</p>
+              )}
             </div>
             <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-              <button className="btn-outline" style={{ padding: '0.3em 0.85em', fontSize: '0.857em' }} onClick={() => handleRestore(a.session_id)}>
-                Restore
+              <button
+                className="btn-outline"
+                style={{ padding: '0.3em 0.85em', fontSize: '0.857em' }}
+                disabled={downloadingId === f.id}
+                onClick={() => handleDownload(f)}
+              >
+                {downloadingId === f.id ? 'Downloading…' : 'Download'}
               </button>
               <DeleteConfirmationModal
-                isOpen={restoringId === a.session_id}
-                onClose={() => setRestoringId(null)}
-                onConfirm={handleRestoreConfirm}
-                title="Restore Event"
-                message="Restore this event to the active dashboard?"
-                confirmText="Restore"
-                cancelText="Cancel"
+                isOpen={deletingFileId === f.id}
+                onClose={() => setDeletingFileId(null)}
+                onConfirm={handleDeleteFileConfirm}
+                title="Delete Archived Report"
+                message={`Permanently delete "${f.original_name}"? This cannot be undone.`}
               />
-              <DeleteConfirmationModal
-                isOpen={deletingId === a.id}
-                onClose={() => setDeletingId(null)}
-                onConfirm={() => handleDeletePermanently(a.id)}
-                title="Delete Archived Event"
-                message="Permanently delete this archived event? This cannot be undone and all associated attendance records will be lost."
-              />
-              {deletingId === a.id && (
-                <button className="btn-outline" style={{ padding: '0.3em 0.85em', fontSize: '0.857em', color: 'var(--ivgva-red)', borderColor: 'var(--ivgva-red)' }} disabled>
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" style={{ margin: 0 }}>
-                    <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  Deleting…
-                </button>
-              )}
-              {deletingId !== a.id && (
-                <button
-                  className="btn-outline"
-                  style={{ padding: '0.3em 0.85em', fontSize: '0.857em', color: 'var(--ivgva-red)', borderColor: 'var(--ivgva-red)' }}
-                  onClick={() => setDeletingId(a.id)}
-                >
-                  Delete
-                </button>
-              )}
+              <button
+                className="btn-outline"
+                style={{ padding: '0.3em 0.85em', fontSize: '0.857em', color: 'var(--ivgva-red)', borderColor: 'var(--ivgva-red)' }}
+                onClick={() => handleDeleteFile(f.id)}
+              >
+                Delete
+              </button>
             </div>
           </div>
         ))}
-        {archives.length === 0 && <p style={{ padding: 16, color: 'var(--ivgva-muted)' }}>No archived events.</p>}
+        {files.length === 0 && !filesLoading && (
+          <p style={{ padding: 16, color: 'var(--ivgva-muted)' }}>No imported files.</p>
+        )}
+        {filesLoading && <p style={{ padding: 16, color: 'var(--ivgva-muted)' }}>Loading…</p>}
       </div>
     </div>
   );

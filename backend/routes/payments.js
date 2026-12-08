@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { Penalty } from '../database/models/Penalty.js';
-import { paymentService } from '../services/paymentService.js';
 import { AuditLog } from '../database/models/AuditLog.js';
 import { authGuard } from '../middleware/authGuard.js';
 import { roleCheck } from '../middleware/roleCheck.js';
@@ -10,26 +9,50 @@ const router = Router();
 router.use(authGuard);
 
 // Penalties
-router.get('/penalties', roleCheck(['admin', 'treasurer']), (req, res) => {
-  res.json({ penalties: Penalty.findAll({ status: req.query.status, sessionId: req.query.sessionId }) });
+router.get('/penalties', roleCheck(['admin', 'treasurer', 'secretary']), (req, res) => {
+  res.json({ penalties: Penalty.findAll({ sessionId: req.query.sessionId }) });
 });
 
-router.get('/penalties/session/:sessionId/absences', roleCheck(['admin', 'treasurer']), (req, res) => {
+router.get('/penalties/payments', roleCheck(['admin', 'treasurer', 'secretary']), (req, res) => {
+  const ids = (req.query.ids || '').split(',').filter(Boolean);
+  if (!ids.length) return res.json({ payments: [] });
+  res.json({ payments: Penalty.findPaymentsByIds(ids) });
+});
+
+router.delete('/penalties/payments/:id', roleCheck(['admin', 'treasurer']), (req, res) => {
+  const penalty = Penalty.voidPayment(req.params.id);
+  if (!penalty) return res.status(404).json({ error: 'Payment not found.' });
+  AuditLog.record({ userId: req.user.id, action: 'penalty_payment_void', targetType: 'penalty_payment', targetId: req.params.id });
+  res.json({ penalty });
+});
+
+router.get('/penalties/session/:sessionId/absences', roleCheck(['admin', 'treasurer', 'secretary']), (req, res) => {
   res.json({ absences: Penalty.findAbsencesBySession(req.params.sessionId, penaltyConfig.absentAmount) });
 });
 
-router.get('/penalties/member/:memberId', roleCheck(['admin', 'treasurer', 'member']), (req, res) => {
-  if (req.user.role === 'member' && req.user.memberId !== req.params.memberId) {
-    return res.status(403).json({ error: 'You can only view your own penalties.' });
-  }
+router.get('/penalties/member/:memberId', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {
   res.json({
     penalties: Penalty.findByMember(req.params.memberId),
-    balance: Penalty.balanceForMember(req.params.memberId)
+    total: Penalty.totalForMember(req.params.memberId)
   });
 });
 
+router.get('/penalties/member/:memberId/unpaid', roleCheck(['admin', 'secretary', 'treasurer']), (req, res) => {
+  const penalties = Penalty.findUnpaidByMember(req.params.memberId);
+  res.json({ penalties });
+});
+
+router.get('/penalties/summary', roleCheck(['admin', 'treasurer', 'secretary']), (req, res) => {
+  const { memberId, sessionId } = req.query;
+  if (!memberId || !sessionId) {
+    return res.status(400).json({ error: 'memberId and sessionId are required.' });
+  }
+  const summary = Penalty.totalForMemberAndSession(memberId, sessionId);
+  res.json({ summary });
+});
+
 router.post('/penalties', roleCheck(['admin', 'treasurer']), (req, res) => {
-  const { memberId, sessionId, attendanceId, reason, amount } = req.body;
+  const { memberId, sessionId, attendanceId, reason, amount, expectedAmount, method } = req.body;
   if (!memberId || !reason || amount === undefined) {
     return res.status(400).json({ error: 'memberId, reason, and amount are required.' });
   }
@@ -37,7 +60,10 @@ router.post('/penalties', roleCheck(['admin', 'treasurer']), (req, res) => {
     return res.status(400).json({ error: 'reason must be late, absent or manual.' });
   }
   if (!(Number(amount) > 0)) return res.status(400).json({ error: 'amount must be a positive number.' });
-  const penalty = Penalty.create({ memberId, sessionId, attendanceId, reason, amount: Number(amount) });
+  const penalty = Penalty.create({
+    memberId, sessionId, attendanceId, reason, amount: Number(amount),
+    expectedAmount: expectedAmount == null || expectedAmount === '' ? null : Number(expectedAmount), method
+  });
   AuditLog.record({ userId: req.user.id, action: 'penalty_create', targetType: 'penalty', targetId: penalty.id });
   res.status(201).json({ penalty });
 });
@@ -46,8 +72,16 @@ router.put('/penalties/:id', roleCheck(['admin', 'treasurer']), (req, res) => {
   const existing = Penalty.findById(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Penalty not found.' });
 
-  const { reason, amount, sessionId } = req.body;
-  const penalty = Penalty.update(req.params.id, { reason, amount, sessionId });
+  const { reason, amount, sessionId, expectedAmount, method } = req.body;
+  if (reason !== undefined && !['late', 'absent', 'manual'].includes(reason)) {
+    return res.status(400).json({ error: 'reason must be late, absent or manual.' });
+  }
+  if (amount !== undefined && !(Number(amount) > 0)) return res.status(400).json({ error: 'amount must be a positive number.' });
+  const penalty = Penalty.update(req.params.id, {
+    reason, sessionId, method,
+    amount: amount === undefined ? undefined : Number(amount),
+    expectedAmount: expectedAmount === undefined ? undefined : (expectedAmount === null || expectedAmount === '' ? null : Number(expectedAmount))
+  });
   AuditLog.record({ userId: req.user.id, action: 'penalty_update', targetType: 'penalty', targetId: req.params.id });
   res.json({ penalty });
 });
@@ -81,22 +115,29 @@ router.post('/penalties/:id/waive', roleCheck(['admin', 'treasurer']), (req, res
   res.json({ penalty });
 });
 
-// Payments
-router.post('/', roleCheck(['admin', 'treasurer']), (req, res) => {
-  const { penaltyId, amount, method, referenceNo, notes } = req.body;
-  const numericAmount = Number(amount);
-  if (!penaltyId || !method || !(numericAmount > 0)) {
-    return res.status(400).json({ error: 'penaltyId, method, and a positive amount are required.' });
+router.post('/penalties/:id/pay', roleCheck(['admin', 'treasurer']), (req, res) => {
+  const existing = Penalty.findById(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Penalty not found.' });
+
+  const amount = Number(req.body.amount);
+  const { method, referenceNo } = req.body;
+  if (!(amount > 0)) {
+    return res.status(400).json({ error: 'A valid payment amount is required.' });
   }
-  try {
-    const { payment, penalty } = paymentService.recordPayment({
-      penaltyId, amount: numericAmount, method, referenceNo, notes, recordedBy: req.user.id
-    });
-    AuditLog.record({ userId: req.user.id, action: 'payment_record', targetType: 'payment', targetId: payment.id });
-    res.status(201).json({ payment, penalty });
-  } catch (err) {
-    res.status(400).json({ error: err.message });
+  const owed = Math.round(((existing.amount || 0) - (existing.amount_paid || 0)) * 100) / 100;
+  if (amount > owed + 0.001) {
+    return res.status(400).json({ error: owed > 0 ? `Only ₱${owed} is still owed on this penalty.` : 'This penalty is already fully paid.' });
   }
+
+  const penalty = Penalty.recordPayment(req.params.id, {
+    amount,
+    method: method || null,
+    referenceNo: referenceNo || null,
+    paidBy: req.user.id,
+  });
+
+  AuditLog.record({ userId: req.user.id, action: 'penalty_pay', targetType: 'penalty', targetId: req.params.id });
+  res.json({ penalty });
 });
 
 export default router;

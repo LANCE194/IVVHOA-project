@@ -50,7 +50,7 @@ export default function AttendanceLiveLauncher() {
                   <div>
                     <strong>{s.name}</strong>
                     <div style={{ fontSize: 13, color: 'var(--ivgva-muted)' }}>
-                      {s.scheduled_start ? new Date(s.scheduled_start).toLocaleString() : '—'}
+                      {s.scheduled_start ? new Date(s.scheduled_start).toLocaleDateString() : '—'}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

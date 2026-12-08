@@ -61,48 +61,33 @@ async function request(path, { method = 'GET', body, auth = true } = {}) {
   return data;
 }
 
-// The report CSV endpoints are protected by authGuard just like every other
-// route, so they need the Bearer token attached. A plain `fetch(url)` or an
-// `<a href={url}>` link (as used before) has no way to send that header and
-// will always come back 401/403 — which is why the download silently failed.
-// This helper fetches the file *with* auth and hands back a Blob the caller
-// can turn into a real browser download.
 async function requestBlob(path) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-
   const res = await fetch(`${BASE_URL}${path}`, { method: 'GET', headers });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
       const data = await res.json();
       if (data.error) message = data.error;
-    } catch {
-      // response wasn't JSON (e.g. it was actually the CSV) — ignore
-    }
+    } catch {}
     throw new Error(message);
   }
   return res.blob();
 }
 
-// Same as requestBlob, but also hands back the filename the server
-// suggested via Content-Disposition — used for backup export, where the
-// filename is timestamped server-side rather than built from known params.
 async function requestBlobWithFilename(path, fallbackName) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-
   const res = await fetch(`${BASE_URL}${path}`, { method: 'GET', headers });
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
     try {
       const data = await res.json();
       if (data.error) message = data.error;
-    } catch {
-      // response wasn't JSON — ignore
-    }
+    } catch {}
     throw new Error(message);
   }
   const filename = filenameFromContentDisposition(res, fallbackName);
@@ -113,43 +98,48 @@ async function requestBlobWithFilename(path, fallbackName) {
 // Triggers an actual browser "Save As" download for a Blob, using a
 // throwaway <a download> element, then cleans up the object URL.
 export function saveBlob(blob, filename) {
+  const safeName = (filename || '').trim() || 'download';
   const blobUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = blobUrl;
-  link.download = filename;
+  link.download = safeName;
+  link.rel = 'noopener';
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(blobUrl);
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
 }
 
-// Extracts a filename from a Content-Disposition header if present,
-// falling back to a generic name otherwise.
 function filenameFromContentDisposition(res, fallback) {
   const header = res.headers.get('Content-Disposition') || '';
+  const safeFallback = (fallback || '').trim() || 'download';
+  // RFC 5987: filename*=UTF-8''encoded-name (used by Express res.download for unicode/spaces)
+  const starMatch = header.match(/filename\*\s*=\s*UTF-8''([^;]+)/i);
+  if (starMatch) {
+    try {
+      const decoded = decodeURIComponent(starMatch[1].replace(/^"|"$/g, '').trim());
+      if (decoded) return decoded;
+    } catch {}
+  }
   const match = header.match(/filename="?([^";]+)"?/);
-  return match ? match[1] : fallback;
+  if (match && match[1].trim()) return match[1].trim();
+  return safeFallback;
 }
 
-// Uploads a File object as multipart/form-data — deliberately NOT using
-// the shared `request()` helper above, since that always sets
-// Content-Type: application/json, which would break a file upload. The
-// browser sets the correct multipart boundary automatically as long as
-// we don't set Content-Type ourselves.
-async function requestUpload(path, file, fieldName) {
+async function requestUpload(path, file, fieldName, extraFields = {}) {
   const headers = {};
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-
   const formData = new FormData();
   formData.append(fieldName, file);
-
+  for (const [key, value] of Object.entries(extraFields)) {
+    if (value !== undefined && value !== null && value !== '') formData.append(key, value);
+  }
   const res = await fetch(`${BASE_URL}${path}`, {
     method: 'POST',
     headers,
     body: formData,
   });
-
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(data.error || `Upload failed (${res.status})`);
@@ -228,7 +218,6 @@ export const api = {
   logout: () => request('/auth/logout', { method: 'POST' }),
   forgotPassword: (email) => request('/password/forgot', { method: 'POST', body: { email }, auth: false }),
   resetPassword: (token, newPassword) => request('/password/reset', { method: 'POST', body: { token, newPassword }, auth: false }),
-
   listMembers: () => request('/members'),
   getMember: (id) => request(`/members/${id}`),
   createMember: (member) => request('/members', { method: 'POST', body: member }),
@@ -252,54 +241,72 @@ export const api = {
   openSession: (id) => request(`/sessions/${id}/open`, { method: 'POST' }),
   closeSession: (id) => request(`/sessions/${id}/close`, { method: 'POST' }),
   deleteAllSessions: () => request('/sessions', { method: 'DELETE', body: { confirm: true } }),
-
   liveAttendance: (sessionId) => request(`/attendance/session/${sessionId}`),
   checkIn: (sessionId, qrValue) => request('/attendance/check-in', { method: 'POST', body: { sessionId, qrValue } }),
   checkOut: (sessionId, qrValue) => request('/attendance/check-out', { method: 'POST', body: { sessionId, qrValue } }),
   updateAttendanceRecord: (id, fields) => request(`/attendance/${id}`, { method: 'PUT', body: fields }),
   deleteAttendanceRecord: (id) => request(`/attendance/${id}`, { method: 'DELETE' }),
-
-  listGuests: (sessionId) => request(`/guests/session/${sessionId}`),
-  logGuest: (fullName, sessionId, hostMemberId) => request('/guests', { method: 'POST', body: { fullName, sessionId, hostMemberId } }),
-
-  listPenalties: ({ status, sessionId } = {}) => {
+  listPenalties: ({ sessionId } = {}) => {
     const params = [];
-    if (status) params.push(`status=${status}`);
     if (sessionId) params.push(`sessionId=${sessionId}`);
     return request(`/payments/penalties${params.length ? `?${params.join('&')}` : ''}`);
   },
+  penaltyPayments: (ids) => request(`/payments/penalties/payments?ids=${ids.join(',')}`),
+  voidPenaltyPayment: (id) => request(`/payments/penalties/payments/${id}`, { method: 'DELETE' }),
   sessionAbsences: (sessionId) => request(`/payments/penalties/session/${sessionId}/absences`),
   memberAttendance: (memberId) => request(`/attendance/member/${memberId}`),
   memberPenalties: (memberId) => request(`/payments/penalties/member/${memberId}`),
+  memberUnpaidPenalties: (memberId) => request(`/payments/penalties/member/${memberId}/unpaid`),
+  penaltySummary: (memberId, sessionId) => request(`/payments/penalties/summary?memberId=${memberId}&sessionId=${sessionId}`),
   createPenalty: (penalty) => request('/payments/penalties', { method: 'POST', body: penalty }),
+  payPenalty: (id, payment) => request(`/payments/penalties/${id}/pay`, { method: 'POST', body: payment }),
   deletePenalty: (id) => request(`/payments/penalties/${id}`, { method: 'DELETE' }),
   waivePenalty: (id, reason) => request(`/payments/penalties/${id}/waive`, { method: 'POST', body: { reason } }),
-  recordPayment: (payment) => request('/payments', { method: 'POST', body: payment }),
-
-  // Kept for building the underlying path (e.g. for the PDF generator, which
-  // re-fetches the same CSV), but note this is NOT a safe link to hand to an
-  // <a href>/target="_blank" — it has no auth token attached.
+  voidPenalty: (id, reason) => request(`/payments/penalties/${id}/waive`, { method: 'POST', body: { reason } }),
+  listPurposes: () => request('/contribution-purposes'),
+  createPurpose: (purpose) => request('/contribution-purposes', { method: 'POST', body: purpose }),
+  archivePurpose: (id) => request(`/contribution-purposes/${id}/archive`, { method: 'POST' }),
+  updatePurpose: (id, fields) => request(`/contribution-purposes/${id}`, { method: 'PUT', body: fields }),
+  deletePurpose: (id) => request(`/contribution-purposes/${id}`, { method: 'DELETE' }),
+  listContributions: () => request('/contributions'),
+  memberContributions: (memberId) => request(`/contributions/member/${memberId}`),
+  memberPurposeContributions: (memberId, purposeName) =>
+    request(`/contributions/member/${memberId}/purpose/${encodeURIComponent(purposeName)}`),
+  createContribution: (contribution) => request('/contributions', { method: 'POST', body: contribution }),
+  voidContribution: (id, reason) => request(`/contributions/${id}/void`, { method: 'POST', body: { reason } }),
   reportAttendanceUrl: (params = {}) => `${BASE_URL}/reports/attendance?format=csv&${new URLSearchParams(params)}`,
-  reportPenaltiesUrl: () => `${BASE_URL}/reports/penalties?format=csv`,
-
-  // Authenticated downloads — use these from the UI instead of a raw <a href>.
+  reportPenaltiesUrl: (params = {}) => `${BASE_URL}/reports/penalties?format=csv&${new URLSearchParams(params)}`,
+  reportContributionsUrl: (params = {}) => `${BASE_URL}/reports/contributions?format=csv&${new URLSearchParams(params)}`,
   downloadAttendanceCsv: (params = {}) =>
     requestBlob(`/reports/attendance?format=csv&${new URLSearchParams(params)}`)
-      .then((blob) => saveBlob(blob, params.sessionId ? `attendance-report-${params.sessionId}.csv` : 'attendance-report.csv')),
-  downloadPenaltiesCsv: () =>
-    requestBlob('/reports/penalties?format=csv').then((blob) => saveBlob(blob, 'penalties-report.csv')),
-
-
+      .then((blob) => {
+        saveBlob(blob, params.sessionId ? `attendance-report-${params.sessionId}.csv` : 'attendance-report.csv');
+        return blob;
+      }),
+  downloadPenaltiesCsv: (params = {}) =>
+    requestBlob(`/reports/penalties?format=csv&${new URLSearchParams(params)}`).then((blob) => {
+      saveBlob(blob, params.sessionId ? `penalties-report-${params.sessionId}.csv` : 'penalties-report.csv');
+      return blob;
+    }),
+  downloadContributionsCsv: (params = {}) =>
+    requestBlob(`/reports/contributions?format=csv&${new URLSearchParams(params)}`)
+      .then((blob) => {
+        saveBlob(blob, 'contributions-report.csv');
+        return blob;
+      }),
   analyticsMonthly: (year, month) => request(`/analytics/monthly?year=${year}&month=${month}`),
   analyticsYearly: (year) => request(`/analytics/yearly?year=${year}`),
-
-
-  listArchives: () => request('/archive'),
-  archiveSession: (sessionId) => request(`/archive/${sessionId}`, { method: 'POST' }),
-  restoreSession: (sessionId) => request(`/archive/${sessionId}/restore`, { method: 'POST' }),
-  deleteArchive: (archiveId) => request(`/archive/${archiveId}`, { method: 'DELETE' }),
-  runAutoArchive: () => request('/archive/run-auto', { method: 'POST' }),
-
+  analyticsContributionsMonthly: (year, month) => request(`/analytics/contributions/monthly?year=${year}&month=${month}`),
+  analyticsContributionsYearly: (year) => request(`/analytics/contributions/yearly?year=${year}`),
+  listArchiveFiles: () => request('/archive/files'),
+  uploadArchiveFile: (file, label) => requestUpload('/archive/files', file, 'archiveFile', { label }),
+  archiveReportBlob: (blob, filename, label) => {
+    const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
+    return requestUpload('/archive/files', file, 'archiveFile', { label });
+  },
+  downloadArchiveFile: (id, fallbackName) =>
+    requestBlobWithFilename(`/archive/files/${id}/download`, fallbackName || `archive-${id}`).then(({ blob, filename }) => saveBlob(blob, filename)),
+  deleteArchiveFile: (id) => request(`/archive/files/${id}`, { method: 'DELETE' }),
   notificationStatus: () => request('/notifications/status'),
   testEmail: (to) => request('/notifications/test-email', { method: 'POST', body: { to } }),
   messengerQrAll: () => request('/qr-delivery/all-messenger', { method: 'POST' }),
@@ -346,8 +353,10 @@ export const api = {
 
   getSettings: () => request('/settings'),
   updateSettings: (settings) => request('/settings', { method: 'PUT', body: settings }),
+  treasurerDashboardSummary: () => request('/treasurer-dashboard/summary'),
+  treasurerRecentTransactions: (limit = 10) => request(`/treasurer-dashboard/recent-transactions?limit=${limit}`),
 
-  // Member self-service
+  // Member self-service (member website)
   myAttendance: () => request('/me/attendance'),
   myPenalties: () => request('/me/penalties'),
   myPayments: () => request('/me/payments'),
@@ -355,7 +364,6 @@ export const api = {
   myCalendar: () => request('/me/calendar'),
   myProfile: () => request('/me/profile')
 };
-
 export function saveToken(token) {
   localStorage.setItem(TOKEN_KEY, token);
 }

@@ -6,9 +6,15 @@ import CloudSyncCard from '../components/CloudSyncCard.jsx';
 import StorageCard from '../components/StorageCard.jsx';
 import MessagingCard from '../components/MessagingCard.jsx';
 
+import { useAuth } from '../context/AuthContext.jsx';
+import { isAdmin } from '../utils/permissions.js';
+
 const PAGE_KEYS = ['penalty_late_amount', 'penalty_absent_amount', 'penalty_currency', 'session_timeout_minutes', 'ui_font_size'];
 
 export default function Settings() {
+  const { user } = useAuth();
+  const admin = isAdmin(user);
+  const canEditFontSize = admin || user?.role === 'secretary' || user?.role === 'treasurer';
   const [values, setValues] = useState(null);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
@@ -50,7 +56,9 @@ export default function Settings() {
     setError(null);
     try {
       // Only the fields this page edits; the Email card saves its own.
-      const own = Object.fromEntries(PAGE_KEYS.map((k) => [k, values[k]]).filter(([, v]) => v !== undefined));
+      // Secretary and treasurer can only change the font size.
+      const keys = admin ? PAGE_KEYS : ['ui_font_size'];
+      const own = Object.fromEntries(keys.map((k) => [k, values[k]]).filter(([, v]) => v !== undefined));
       const { settings } = await api.updateSettings(own);
       setValues(settings);
       if (settings.ui_font_size) {
@@ -74,10 +82,17 @@ export default function Settings() {
     <div style={{ padding: 24, maxWidth: 700, margin: '0 auto' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <h1 style={{ margin: 0 }}>Settings</h1>
-        <button className="btn" onClick={handleSave} disabled={saving}>
-          {saving ? 'Saving…' : 'Save Changes'}
-        </button>
+        {canEditFontSize && (
+          <button className="btn" onClick={handleSave} disabled={saving}>
+            {saving ? 'Saving…' : 'Save Changes'}
+          </button>
+        )}
       </div>
+      {!canEditFontSize && (
+        <p style={{ color: 'var(--ivgva-muted)', fontSize: 13 }}>
+          View only — you do not have permission to change settings.
+        </p>
+      )}
       <p style={{ color: 'var(--ivgva-muted)', fontSize: 14 }}>
         Changes take effect immediately — no server restart needed.
       </p>
@@ -100,12 +115,21 @@ export default function Settings() {
               type={field.type}
               value={values[field.key] ?? ''}
               onChange={(e) => set(field.key, e.target.value)}
+              disabled={!admin}
               style={{ maxWidth: 260 }}
             />
           </div>
         ))}
       </div>
 
+      {!admin && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h3 style={{ marginTop: 0 }}>My account</h3>
+          <Link to="/change-password" className="btn-outline" style={{ textDecoration: 'none' }}>Change my password</Link>
+        </div>
+      )}
+
+      {admin && (<>
       {/* Security */}
       <div className="card" style={{ marginBottom: 16 }}>
         <h3 style={{ marginTop: 0 }}>Security</h3>
@@ -140,6 +164,7 @@ export default function Settings() {
       <MessagingCard />
       <CloudSyncCard />
       <StorageCard />
+      </>)}
 
       {/* Display */}
       <div className="card" style={{ marginBottom: 16 }}>
@@ -155,6 +180,7 @@ export default function Settings() {
                   className={isActive ? 'btn-active' : 'btn-outline'}
                   title={preset.title}
                   onClick={() => handleFontSize(preset.value)}
+                  disabled={!canEditFontSize}
                   style={{ minWidth: 56, textAlign: 'center' }}
                 >
                   {preset.label}

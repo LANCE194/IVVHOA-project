@@ -25,12 +25,14 @@ import analyticsRoutes from './routes/analytics.js';
 import calendarRoutes from './routes/calendar.js';
 import archiveRoutes from './routes/archive.js';
 import notificationsRoutes from './routes/notifications.js';
-import guestsRoutes from './routes/guests.js';
 import backupRoutes from './routes/backup.js';
 import memberRoutes from './routes/member.js';
 import auditRoutes from './routes/audit.js';
 import settingsRoutes from './routes/settings.js';
 import messengerRoutes from './routes/messenger.js';
+import contributionsRoutes from './routes/contributions.js';
+import contributionPurposesRoutes from './routes/contribution-purposes.js';
+import treasurerDashboardRoutes from './routes/treasurer-dashboard.js';
 
 export function createApp() {
   const app = express();
@@ -77,12 +79,14 @@ export function createApp() {
   api.use('/calendar', calendarRoutes);
   api.use('/archive', archiveRoutes);
   api.use('/notifications', notificationsRoutes);
-  api.use('/guests', guestsRoutes);
   api.use('/backup', backupRoutes);
   api.use('/me', memberRoutes);
   api.use('/audit', auditRoutes);
   api.use('/settings', settingsRoutes);
   api.use('/messenger', messengerRoutes);
+  api.use('/contributions', contributionsRoutes);
+  api.use('/contribution-purposes', contributionPurposesRoutes);
+  api.use('/treasurer-dashboard', treasurerDashboardRoutes);
 
   api.use((req, res) => res.status(404).json({ error: 'Not found.' }));
   // eslint-disable-next-line no-unused-vars

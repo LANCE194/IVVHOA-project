@@ -2,6 +2,8 @@ import { appConfig } from './config/app.config.js';
 import { db, runMigrations } from './database/db.js';
 import { tursoSync } from './database/sync/tursoSync.js';
 import { startJanitor, stopJanitor } from './services/janitor.js';
+import { scheduler } from './services/scheduler.js';
+import { setupAllowedHere } from './services/portal.js';
 import { createApp } from './app.js';
 
 // 1. Local database schema (tracked migrations, run once each).
@@ -24,6 +26,10 @@ const app = createApp();
 const server = app.listen(appConfig.port, appConfig.host, () => {
   const shownHost = appConfig.host === '0.0.0.0' ? 'localhost' : appConfig.host;
   console.log(`${appConfig.name} running on http://${shownHost}:${appConfig.port}`);
+  // Opens/closes events on schedule and charges absentees. Officers' side
+  // only: if the member website did it too, both would charge the same
+  // absences and sync would deliver duplicate penalties.
+  if (setupAllowedHere() && process.env.NODE_ENV !== 'test') scheduler.start();
 });
 
 server.on('error', (err) => {
@@ -42,6 +48,7 @@ async function shutdown(signal, exitCode = 0) {
   shuttingDown = true;
   console.log(`[server] ${signal} received, shutting down…`);
   stopJanitor();
+  scheduler.stop();
   server.close();
   try {
     if (tursoSync.isConfigured()) {

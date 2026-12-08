@@ -81,13 +81,13 @@ Role badges: **A** = Admin only · **AS** = Admin + Secretary · **M** = Member 
 | GET | /reports/attendance | A | Attendance report (`?format=csv` to download) |
 | GET | /reports/penalties | A | Penalty report (`?format=csv` to download) |
 
-## Archive
+## Archive (report file vault)
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| GET | /archive | A | List archived sessions |
-| POST | /archive/:sessionId | A | Archive a closed session |
-| POST | /archive/:sessionId/restore | A | Restore to active view |
-| POST | /archive/run-auto | A | Auto-archive old closed sessions |
+| GET | /archive/files | A | List archived report files |
+| POST | /archive/files | A | Import a report file |
+| GET | /archive/files/:id/download | A | Download an archived file |
+| DELETE | /archive/files/:id | A | Delete an archived file |
 
 ## Certificates
 | Method | Path | Role | Description |
@@ -195,8 +195,7 @@ All under `/api/messenger`, for every signed-in role (members on the website, of
 | `GET /files/:fileId[?download=1]` | Attachment (members of the chat only; sandboxed, `nosniff`) |
 
 Also new: `POST /api/qr-delivery/all-messenger` (admin) sends every member with a login their QR pass in a direct
-chat; `DELETE /api/archive/:archiveId` (admin, backup taken first); `GET /api/attendance/member/:memberId` is now
-open to admin, secretary and treasurer. `POST /payments/penalties/:id/waive` requires `{ reason }` and refuses paid
+chat; `GET /api/attendance/member/:memberId` is open to admin, secretary and treasurer. `POST /payments/penalties/:id/waive` requires `{ reason }` and refuses paid
 penalties. Removed: `/api/notifications/sms`, `/test-sms`, `qr-delivery` channel `sms`. `GET /api/settings`
 returns only display settings (an allow-list) to non-admins. All `/api` responses are `Cache-Control: no-store`
 and rate limited (`API_RATE_LIMIT`, default 900 requests/minute per IP).
