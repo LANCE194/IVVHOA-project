@@ -11,7 +11,10 @@ export function AuthProvider({ children }) {
   const [portal, setPortal] = useState(null);
 
   useEffect(() => {
-    api.health().then((h) => setPortal(h.portal || 'all')).catch(() => setPortal('all'));
+    api.health().then((h) => setPortal(
+      // Website that also takes officer logins (OFFICERS_ONLINE): one login for everyone.
+      h.portal === 'members' && h.roles?.includes('admin') ? 'all' : (h.portal || 'all')
+    )).catch(() => setPortal('all'));
   }, []);
 
   useEffect(() => {

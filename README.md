@@ -139,6 +139,23 @@ stored (`face_profiles`, president/secretary only, synced like other data); the 
 person than to the scanned member is rejected too. Offline scans keep the captured face and are checked when they
 upload.
 
+## Phone app (Android APK) and iPhone
+
+The phone app opens the website (https://ivvhoa.onrender.com), so phones, the website and the desktop app all
+see the same data through Turso.
+
+* **Android:** install `dist\IVVHOA-AttendTrack.apk` (allow "Install unknown apps"). It has the camera (QR / face
+  check-in), file uploads, saving reports to *Downloads/IVVHOA*, and printing / *Save as PDF*.
+  Build it with `powershell -ExecutionPolicy Bypass -File mobile\android\build-apk.ps1` (tools in
+  `K:\android-build-tools`; `-WebsiteUrl https://…` if the website moves). The first build makes the signing key
+  `mobile\android\ivvhoa-release.jks` + `keystore.properties` (not in git). **Back them up**: every update must be
+  signed with the same key. Raise `versionCode` in `mobile/android/app/build.gradle` for each new APK.
+* **iPhone / iPad:** open the website in Safari → Share → **Add to Home Screen**. (A real App Store app needs a Mac
+  and an Apple Developer account.)
+* **Officers on the phone:** the website has `OFFICERS_ONLINE=true`, so officers sign in there too. An officer
+  account that still has its factory password is refused online; change it on the desktop app first. Linking
+  the cloud database, restoring backups and deleting all members/events stay desktop-only.
+
 ## Visitor demo website (for visitors and buyers)
 A separate sample website where anyone can try every role. It is started with `node backend/demo-server.mjs` and
 is **not** the real system: it has its own throw-away database with sample data (fresh on every start) and never

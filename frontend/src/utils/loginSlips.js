@@ -47,6 +47,11 @@ export function loginSlipsHtml(rows, siteUrl) {
 // Prints through a hidden iframe: works in browsers and in the desktop app
 // (which blocks pop-up windows).
 export function printHtml(html) {
+  // Android app: printed natively (printer or "Save as PDF").
+  if (window.IVVHOAAndroid?.printHtml) {
+    window.IVVHOAAndroid.printHtml(html, 'Member sign-in slips');
+    return;
+  }
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.appendChild(frame);

@@ -1,6 +1,6 @@
 import { db } from '../database/db.js';
 import { User } from '../database/models/User.js';
-import { hashPassword } from './authService.js';
+import { hashPassword, checkPassword } from './authService.js';
 import { setupAllowedHere } from './portal.js';
 
 // The HOA's standard officer accounts. Every new officers' installation starts
@@ -129,4 +129,15 @@ export function resetDefaultOfficerAccounts() {
     }
   }
   return report;
+}
+
+// True when an officer still signs in with the HOA's factory password (the
+// one shipped in this public code). The website refuses such sign-ins, so the
+// officer accounts are only reachable from the internet after the officers
+// pick their own passwords. `typedPassword` is the password just accepted.
+export function usesFactoryPassword(user, typedPassword) {
+  const d = DEFAULT_OFFICERS.find((o) => o.role === user.role);
+  if (!d) return false;
+  if (user.password_hash === d.passwordHash) return true;
+  return typeof typedPassword === 'string' && checkPassword(typedPassword, d.passwordHash);
 }

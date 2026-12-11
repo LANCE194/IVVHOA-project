@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { portal, allowedRoles } from './services/portal.js';
+import { websiteGuard } from './middleware/websiteGuard.js';
 import { appConfig } from './config/app.config.js';
 import { paths } from './config/paths.config.js';
 import { securityHeaders, corsPolicy, rateLimit } from './middleware/security.js';
@@ -68,6 +69,7 @@ export function createApp() {
     });
   });
   if (isDemo()) api.use(demoGuard);
+  api.use(websiteGuard);
 
   api.use('/setup', setupRoutes);
   api.use('/auth', authRoutes);

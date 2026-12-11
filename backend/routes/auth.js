@@ -7,7 +7,8 @@ import {
 import { authGuard } from '../middleware/authGuard.js';
 import { loginLimiter, registerFailedAttempt } from '../middleware/loginLimiter.js';
 import { rateLimit } from '../middleware/security.js';
-import { roleAllowedHere, wrongPortalMessage } from '../services/portal.js';
+import { roleAllowedHere, wrongPortalMessage, officersOnline, OFFICER_ROLES } from '../services/portal.js';
+import { usesFactoryPassword } from '../services/defaultAccounts.js';
 import { isDemo } from '../services/demo.js';
 
 const router = Router();
@@ -28,9 +29,10 @@ router.post('/login', rateLimit({ windowMs: 60_000, max: 20 }), loginLimiter, (r
   // A password copied from a message often picks up a space before or after
   // it; the exact text is tried first, then without those spaces.
   const trimmed = password.trim();
-  const passwordOk = checkPassword(password, user.password_hash)
-    || (trimmed !== password && trimmed.length > 0 && checkPassword(trimmed, user.password_hash));
-  if (!passwordOk) {
+  const usedPassword = checkPassword(password, user.password_hash) ? password
+    : (trimmed !== password && trimmed.length > 0 && checkPassword(trimmed, user.password_hash)) ? trimmed
+      : null;
+  if (usedPassword === null) {
     // The visitor demo's shared accounts are never locked by wrong guesses.
     const { locked } = isDemo() ? { locked: false } : registerFailedAttempt(user);
     if (locked) {
@@ -44,6 +46,16 @@ router.post('/login', rateLimit({ windowMs: 60_000, max: 20 }), loginLimiter, (r
   // accounts exist to someone who doesn't know the password.
   if (!roleAllowedHere(user.role)) {
     return res.status(403).json({ error: wrongPortalMessage(user.role), code: 'WRONG_PORTAL' });
+  }
+
+  // Officers on the website / phone app: the factory passwords are public
+  // (they are in the code), so they only work on the desktop app.
+  if (officersOnline() && OFFICER_ROLES.includes(user.role)
+      && usesFactoryPassword(user, usedPassword)) {
+    return res.status(403).json({
+      error: 'For security, change this officer account’s default password on the desktop app first (Change my password). Then sign in here with the new password.',
+      code: 'DEFAULT_PASSWORD_ONLINE'
+    });
   }
 
   User.recordLogin(user.id);

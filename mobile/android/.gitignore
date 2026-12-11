@@ -1,0 +1,8 @@
+.gradle/
+build/
+app/build/
+local.properties
+# Signing key and its passwords: never commit. Back them up somewhere safe.
+keystore.properties
+*.jks
+*.keystore

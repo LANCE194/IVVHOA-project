@@ -10,6 +10,8 @@ services:
     envVars:
       - key: PORTAL
         value: members
+      - key: OFFICERS_ONLINE         # officers can also sign in on the website / phone app
+        value: "true"
       - key: TURSO_DATABASE_URL      # libsql://<db>-<org>.turso.io
         sync: false
       - key: TURSO_AUTH_TOKEN
