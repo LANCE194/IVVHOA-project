@@ -41,6 +41,7 @@ export default function Users() {
   const [slips, setSlips] = useState(null); // member logins just created in bulk
   const [bulkBusy, setBulkBusy] = useState(false);
   const [siteUrl, setSiteUrl] = useState('');
+  const [ownReset, setOwnReset] = useState(null); // { next, confirm } while resetting your own password
 
   async function load() {
     try {
@@ -108,10 +109,33 @@ export default function Users() {
 
   function resetPassword(u) {
     const password = generatePassword();
+    setOwnReset(null);
     act(async () => {
       await api.resetUserPassword(u.id, password);
       setCreated({ login: signInName(u), password, reset: true });
     }, null);
+  }
+
+  // Your own account: you choose the new password (it isn't a temporary one).
+  async function handleOwnReset(e) {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    if (ownReset.next !== ownReset.confirm) {
+      setError('New passwords do not match.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.resetUserPassword(me.id, ownReset.next);
+      setOwnReset(null);
+      setMessage('Your password was reset. Use the new password next time you sign in, here and on the website / phone app.');
+      await load();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function createMemberLogins() {
@@ -180,6 +204,24 @@ export default function Users() {
             </table>
           </div>
         </div>
+      )}
+
+      {ownReset && (
+        <form className="card" onSubmit={handleOwnReset} style={{ marginTop: 16, borderLeft: '4px solid var(--ivgva-navy)', maxWidth: 460 }}>
+          <strong>Reset your password</strong>
+          <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', margin: '4px 0 10px' }}>
+            Signed in as {signInName(me || {})}. The new password works right away on this app, the website and the phone app.
+          </p>
+          <label className="auth-field-label" htmlFor="own-new">NEW PASSWORD</label>
+          <input id="own-new" className="input" type="password" value={ownReset.next} onChange={(e) => setOwnReset((f) => ({ ...f, next: e.target.value }))} required minLength={8} autoComplete="new-password" style={{ marginBottom: 10 }} />
+          <label className="auth-field-label" htmlFor="own-confirm">CONFIRM NEW PASSWORD</label>
+          <input id="own-confirm" className="input" type="password" value={ownReset.confirm} onChange={(e) => setOwnReset((f) => ({ ...f, confirm: e.target.value }))} required autoComplete="new-password" />
+          <p style={{ fontSize: 12, color: 'var(--ivgva-muted)' }}>At least 8 characters, with a letter and a number.</p>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button type="button" className="btn-outline" onClick={() => setOwnReset(null)}>Cancel</button>
+            <button className="btn" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save password'}</button>
+          </div>
+        </form>
       )}
 
       {created && (
@@ -308,7 +350,7 @@ export default function Users() {
                     <td style={{ fontSize: 13 }}>{formatDate(u.last_login_at)}</td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       {locked && <button className="btn-ghost" onClick={() => act(() => api.unlockUser(u.id), 'Account unlocked.')}>Unlock</button>}
-                      {!isMe && <button className="btn-ghost" onClick={() => resetPassword(u)}>Reset password</button>}
+                      <button className="btn-ghost" onClick={() => (isMe ? (setCreated(null), setOwnReset({ next: '', confirm: '' })) : resetPassword(u))}>Reset password</button>
                       {!isMe && (
                         <button
                           className="btn-ghost"
