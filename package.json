@@ -1,6 +1,6 @@
 {
   "name": "ivvhoa-attendtrack-desktop",
-  "version": "2.0.0",
+  "version": "2.3.0",
   "private": true,
   "main": "main.js",
   "scripts": {

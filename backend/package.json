@@ -1,6 +1,6 @@
 {
   "name": "ivvhoa-attendtrack-backend",
-  "version": "2.0.0",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "main": "server.js",

@@ -30,7 +30,7 @@ of data through **Turso**:
 
 1. **Turso database** (free tier is plenty) — at turso.tech or with the CLI:
    `turso db create ivvhoa`, then `turso db show ivvhoa --url` and `turso db tokens create ivvhoa`.
-2. **Desktop app on the officers' PC** — run `dist\IVVHOA AttendTrack Setup 1.3.0.exe`. An existing installation
+2. **Desktop app on the officers' PC** — run `dist\IVVHOA AttendTrack Setup 2.3.0.exe`. An existing installation
    is upgraded in place and its members are carried over. Sign in, then:
    * **Settings → Cloud Sync → Connect to Turso** (URL + token). The desktop uploads all data.
    * **Settings → Cloud Sync → Member website address** (the URL from step 3) — printed on sign-in slips.
