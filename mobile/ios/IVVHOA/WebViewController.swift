@@ -40,6 +40,8 @@ final class WebViewController: UIViewController {
         config.mediaTypesRequiringUserActionForPlayback = []
         config.websiteDataStore = .default()                     // keeps the sign-in between launches
         config.applicationNameForUserAgent = "Mobile/15E148 IVVHOAApp/\(appVersion) (iOS)"
+        // iPad: the phone/tablet layout sized to the screen, not a shrunken desktop page.
+        config.defaultWebpagePreferences.preferredContentMode = .mobile
 
         let content = config.userContentController
         content.add(WeakScriptHandler(self), name: "ivvhoa")
@@ -54,6 +56,9 @@ final class WebViewController: UIViewController {
         web.backgroundColor = Self.background
         web.scrollView.backgroundColor = Self.background
         web.scrollView.contentInsetAdjustmentBehavior = .never
+        // The page never scrolls sideways; a stray drag must not slide it off the screen.
+        web.scrollView.alwaysBounceHorizontal = false
+        web.scrollView.showsHorizontalScrollIndicator = false
 
         refresh.tintColor = .lightGray
         refresh.addTarget(self, action: #selector(pullToRefresh), for: .valueChanged)

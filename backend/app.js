@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import fs from 'fs';
 import path from 'path';
 import { portal, allowedRoles } from './services/portal.js';
@@ -42,6 +43,10 @@ export function createApp() {
   app.disable('x-powered-by');
   app.set('trust proxy', 'loopback, linklocal, uniquelocal');
   app.use(securityHeaders);
+  // Smaller downloads on phone data: the app's code and the API's JSON are
+  // sent gzip-compressed (about a third of the size), so sign-in and every
+  // page load finish sooner.
+  app.use(compression());
 
   const api = express.Router();
   api.use(corsPolicy());

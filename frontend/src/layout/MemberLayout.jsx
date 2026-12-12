@@ -103,9 +103,11 @@ export default function MemberLayout() {
           background: var(--ivgva-panel);
           border-bottom: 1px solid var(--ivgva-border);
           padding: 12px 20px;
+          padding-top: max(12px, env(safe-area-inset-top, 0px));
           display: flex;
           align-items: center;
           justify-content: space-between;
+          gap: 10px;
           position: sticky;
           top: 0;
           z-index: 30;
@@ -117,7 +119,7 @@ export default function MemberLayout() {
           bottom: 0;
           left: 0;
           right: 0;
-          height: var(--bottom-nav-height);
+          height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
           background: rgba(36, 31, 23, 0.95);
           backdrop-filter: blur(12px);
           -webkit-backdrop-filter: blur(12px);
@@ -146,6 +148,13 @@ export default function MemberLayout() {
           transition: all 0.2s ease;
           border-radius: var(--ivgva-radius-md);
           position: relative;
+          min-width: 0;
+        }
+        .member-tab-link > span:last-child {
+          max-width: 100%;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
         }
 
         .member-tab-link:hover {
@@ -193,9 +202,15 @@ export default function MemberLayout() {
         }
 
         @media (max-width: 480px) {
+          .member-header { padding-left: 12px; padding-right: 12px; }
           .member-tab-link { font-size: 9.5px; gap: 2px; }
           .tab-icon-wrapper { width: 30px !important; height: 30px !important; }
-          .member-bottom-nav { padding: 4px 2px env(safe-area-inset-bottom, 4px); }
+          .member-bottom-nav { padding: 4px 2px max(4px, env(safe-area-inset-bottom, 0px)); }
+        }
+        @media (max-width: 360px) {
+          .member-header-brand-text { display: none; }
+          .member-tab-link { font-size: 8.5px; }
+          .tab-icon-wrapper { width: 28px !important; height: 28px !important; }
         }
 
         .tab-icon-wrapper {
@@ -212,9 +227,9 @@ export default function MemberLayout() {
 
       {/* Header Bar */}
       <header className="member-header">
-        <Link to="/my-home" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
+        <Link to="/my-home" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none', flexShrink: 0 }}>
           <img src={logo} alt="IVVHOA Logo" style={{ width: 36, height: 36, objectFit: 'contain' }} />
-          <div>
+          <div className="member-header-brand-text">
             <div style={{
               fontFamily: 'var(--font-display)',
               fontSize: 16,
@@ -233,8 +248,9 @@ export default function MemberLayout() {
         </Link>
 
         {/* Member Profile Tag & Logout */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
           <div style={{
+            minWidth: 0,
             background: 'var(--ivgva-panel-muted)',
             border: '1px solid var(--ivgva-border)',
             padding: '4px 10px',
@@ -248,9 +264,10 @@ export default function MemberLayout() {
               height: 8,
               borderRadius: '50%',
               background: '#0A9D23',
-              boxShadow: '0 0 6px #0A9D23'
+              boxShadow: '0 0 6px #0A9D23',
+              flexShrink: 0
             }} />
-            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ivgva-navy)' }}>
+            <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ivgva-navy)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {user?.fullName || user?.username || user?.email?.split('@')[0]}
             </span>
           </div>
@@ -258,7 +275,7 @@ export default function MemberLayout() {
           <button
             onClick={handleLogout}
             className="btn-outline"
-            style={{ padding: '6px 10px', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}
+            style={{ padding: '6px 10px', fontSize: 12, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4, width: 'auto', flexShrink: 0 }}
             title="Log Out"
           >
             <MemberIcons.LogOut />

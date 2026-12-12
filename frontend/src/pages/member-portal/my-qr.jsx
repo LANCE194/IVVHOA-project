@@ -9,7 +9,7 @@ function QrImage({ value, size = 240 }) {
     qrDataUrl(value, size * 2).then((u) => alive && setUrl(u)).catch(() => {});
     return () => { alive = false; };
   }, [value, size]);
-  if (!url) return <div style={{ width: size, height: size, margin: '0 auto', background: '#fff', borderRadius: 8 }} />;
+  if (!url) return <div style={{ width: size, maxWidth: '100%', aspectRatio: '1 / 1', margin: '0 auto', background: '#fff', borderRadius: 8 }} />;
   return <img src={url} alt="My QR Code" width={size} height={size} style={{ display: 'block', margin: '0 auto', background: '#fff' }} />;
 }
 

@@ -346,7 +346,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div style={{ flex: '1 1 300px', minWidth: 260 }}>
+        <div style={{ flex: '1 1 300px', minWidth: 'min(260px, 100%)' }}>
           <h3>Recent Activity</h3>
           <div className="card" style={{ padding: 0, marginBottom: 20 }}>
             {recentActivity.length === 0 ? (

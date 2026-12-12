@@ -92,7 +92,7 @@ export default function RecordPaymentModal({ onClose, onSubmit }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, background: 'rgba(41, 45, 52, 0.5)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 12
     }}>
       <form onSubmit={handleSubmit} className="card-elevated" style={{ width: 420, maxHeight: '90vh', overflowY: 'auto' }}>
         <h3 style={{ marginTop: 0, marginBottom: 4, fontSize: 20 }}>Record Penalty Payment</h3>

@@ -28,20 +28,20 @@ export default function FaceIdSection({ memberId }) {
     const p = profile(person);
     const name = person === 'member' ? data.member.fullName : (p?.name || data.member.proxyName);
     return (
-      <div key={person} data-testid={`face-card-${person}`} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 12, border: '1px solid var(--ivgva-border)', borderRadius: 12, flex: '1 1 240px' }}>
+      <div key={person} data-testid={`face-card-${person}`} style={{ display: 'flex', gap: 12, alignItems: 'center', padding: 12, border: '1px solid var(--ivgva-border)', borderRadius: 12, flex: '1 1 240px', minWidth: 0, flexWrap: 'wrap' }}>
         {p?.photo
-          ? <img src={p.photo} alt="" width={64} height={64} style={{ borderRadius: 10, objectFit: 'cover' }} />
-          : <div style={{ width: 64, height: 64, borderRadius: 10, background: 'var(--ivgva-panel-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26 }}>👤</div>}
-        <div style={{ flex: 1, minWidth: 0 }}>
+          ? <img src={p.photo} alt="" width={64} height={64} style={{ borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />
+          : <div style={{ width: 64, height: 64, borderRadius: 10, background: 'var(--ivgva-panel-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, flexShrink: 0 }}>👤</div>}
+        <div style={{ flex: '1 1 100px', minWidth: 0 }}>
           <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5, color: 'var(--ivgva-muted)' }}>{person === 'member' ? 'Member' : 'Proxy'}</div>
           <div style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name || 'No proxy set'}</div>
           <div style={{ fontSize: 12, color: p ? 'var(--ivgva-green, #22c55e)' : 'var(--ivgva-muted)' }}>{p ? '✓ Face enrolled' : 'Not enrolled'}</div>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <button type="button" className={p ? 'btn-outline' : 'btn'} style={{ padding: '0.3em 0.8em', fontSize: 13 }} onClick={() => setEnrolling(person)}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginLeft: 'auto' }}>
+          <button type="button" className={p ? 'btn-outline' : 'btn'} style={{ padding: '0.3em 0.8em', fontSize: 13, width: 'auto' }} onClick={() => setEnrolling(person)}>
             {p ? 'Re-enrol' : 'Enrol face'}
           </button>
-          {p && <button type="button" className="btn-outline" style={{ padding: '0.3em 0.8em', fontSize: 13, color: 'var(--ivgva-red)' }} onClick={() => remove(person)}>Remove</button>}
+          {p && <button type="button" className="btn-outline" style={{ padding: '0.3em 0.8em', fontSize: 13, color: 'var(--ivgva-red)', width: 'auto' }} onClick={() => remove(person)}>Remove</button>}
         </div>
       </div>
     );

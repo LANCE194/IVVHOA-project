@@ -59,6 +59,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_FILES = 11;
     private static final int REQ_STORAGE = 12;
     private static final String OFFLINE_PAGE = "file:///android_asset/offline.html";
+    private static final int MAX_TEXT_ZOOM = 115;
 
     private WebView web;
     private WebView printView; // kept alive while Android prepares a print job
@@ -96,6 +97,13 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
         s.setSupportMultipleWindows(false);
+        // Android enlarges all web text by the phone's font-size setting, which
+        // pushed buttons and tables past the screen edge on phones set to big
+        // text. Allow a little extra size (up to 115%), not more; the app's own
+        // Settings > Display has larger text that the layout is built for.
+        s.setTextZoom(Math.max(85, Math.min(s.getTextZoom(), MAX_TEXT_ZOOM)));
+        s.setLoadWithOverviewMode(false);
+        s.setUseWideViewPort(true); // honour the page's width=device-width viewport
         s.setUserAgentString(s.getUserAgentString() + " IVVHOAApp/" + BuildConfig.VERSION_NAME + " (Android)");
 
         CookieManager.getInstance().setAcceptCookie(true);

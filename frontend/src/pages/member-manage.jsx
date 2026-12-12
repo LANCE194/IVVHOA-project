@@ -117,7 +117,7 @@ export default function MemberManage() {
 
         {error && <p style={{ color: 'var(--ivgva-red)', fontSize: 13 }}>{error}</p>}
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
           <button className="btn" type="submit" disabled={loading}>{loading ? 'Saving…' : isEdit ? 'Save Changes' : 'Add Member'}</button>
           {isEdit && <button className="btn-outline" type="button" style={{ color: 'var(--ivgva-red)', borderColor: 'var(--ivgva-red)' }} onClick={() => setShowDeleteConfirm(true)}>Delete</button>}
           <Link to={isEdit ? `/members/${id}/profile` : '/members'} className="btn-outline" style={{ textDecoration: 'none', padding: '10px 18px' }}>Cancel</Link>

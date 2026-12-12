@@ -135,9 +135,21 @@ export function resetDefaultOfficerAccounts() {
 // one shipped in this public code). The website refuses such sign-ins, so the
 // officer accounts are only reachable from the internet after the officers
 // pick their own passwords. `typedPassword` is the password just accepted.
+// The answer only depends on the account's stored password hash (the typed
+// password has already been checked against it), so it is remembered per hash:
+// the slow bcrypt comparison (cost 12, about a second on a small server) runs
+// once per password instead of on every officer sign-in.
+const factoryCheckCache = new Map();
+
 export function usesFactoryPassword(user, typedPassword) {
   const d = DEFAULT_OFFICERS.find((o) => o.role === user.role);
   if (!d) return false;
   if (user.password_hash === d.passwordHash) return true;
-  return typeof typedPassword === 'string' && checkPassword(typedPassword, d.passwordHash);
+  if (typeof typedPassword !== 'string') return false;
+  const key = `${d.passwordHash}|${user.password_hash}`;
+  if (factoryCheckCache.has(key)) return factoryCheckCache.get(key);
+  const result = checkPassword(typedPassword, d.passwordHash);
+  if (factoryCheckCache.size > 500) factoryCheckCache.clear();
+  factoryCheckCache.set(key, result);
+  return result;
 }

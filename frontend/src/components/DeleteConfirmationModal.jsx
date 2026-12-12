@@ -50,6 +50,8 @@ export default function DeleteConfirmationModal({
           borderRadius: 'var(--ivgva-radius-lg)',
           width: 420,
           maxWidth: '90vw',
+          maxHeight: 'calc(100dvh - 24px)',
+          overflowY: 'auto',
           padding: 24,
           border: '1px solid var(--ivgva-border)',
           boxShadow: 'var(--ivgva-shadow-elevated)'

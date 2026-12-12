@@ -113,9 +113,9 @@ export default function ContributionModal({ onClose, onSubmit }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, background: 'rgba(41, 45, 52, 0.5)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 12
     }}>
-      <form onSubmit={handleSubmit} className="card-elevated" style={{ width: 400 }}>
+      <form onSubmit={handleSubmit} className="card-elevated" style={{ width: 400, maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto' }}>
         <h3 style={{ marginTop: 0, marginBottom: 4, fontSize: 20 }}>Record Contribution</h3>
         <p style={{ fontSize: 13, color: 'var(--ivgva-gray)', marginTop: 0, marginBottom: 16 }}>
           Log a voluntary contribution toward a fund or event.

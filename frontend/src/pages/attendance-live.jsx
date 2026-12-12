@@ -49,9 +49,9 @@ function EditRecordModal({ record, onClose, onSave }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 12
     }}>
-      <div className="card" style={{ width: 360 }}>
+      <div className="card" style={{ width: 360, maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto' }}>
         <h3 style={{ marginTop: 0 }}>Edit Record — {record.full_name}</h3>
 
         <label style={{ fontSize: 13, fontWeight: 600 }}>Status</label>
@@ -119,9 +119,9 @@ function CloseSessionModal({ onCancel, onConfirm }) {
   return (
     <div style={{
       position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
-      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 12
     }}>
-      <div className="card" style={{ width: 380 }}>
+      <div className="card" style={{ width: 380, maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto' }}>
         <h3 style={{ marginTop: 0 }}>Close Event?</h3>
         <p style={{ margin: '0 0 18px', lineHeight: 1.5 }}>
           Are you sure you want to close this event? Scanning will be disabled
@@ -364,9 +364,9 @@ export default function AttendanceLive() {
         <p style={{ color: 'var(--ivgva-red)' }}>This event is not open — scanning is disabled.</p>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: 20, alignItems: 'start' }}>
-        <div>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <div className="live-grid">
+        <div style={{ minWidth: 0 }}>
+          <div className="live-modes">
             <button className="btn-outline" onClick={() => setConfirmClose(true)}>Close Event</button>
             <button
               className={mode === 'check-in' ? 'btn' : 'btn-outline'}
@@ -423,8 +423,8 @@ export default function AttendanceLive() {
           )}
         </div>
 
-        <div className="card" style={{ padding: 0, width: 'fit-content', maxWidth: '100%', overflowX: 'auto' }}>
-          <table style={{ width: 'auto', minWidth: 780, borderCollapse: 'collapse', fontSize: 14, tableLayout: 'fixed' }}>
+        <div className="card live-records" style={{ padding: 0, overflowX: 'auto' }}>
+          <table className="table-stack" style={{ width: 'auto', minWidth: 780, borderCollapse: 'collapse', fontSize: 14, tableLayout: 'fixed' }}>
             <colgroup>
               <col style={{ width: 150 }} />
               <col style={{ width: 240 }} />

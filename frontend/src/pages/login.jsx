@@ -18,6 +18,18 @@ export default function Login() {
   const [demoAccounts, setDemoAccounts] = useState(null);
   useEffect(() => { api.health().then((h) => { if (h.demo) setDemoAccounts(h.demoAccounts || []); }).catch(() => {}); }, []);
 
+  // While the person types, download the first screen they'll see after
+  // signing in, so "Login" goes straight to it instead of loading it then.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const pages = portal === 'members'
+        ? [() => import('./member-portal/dashboard.jsx')]
+        : [() => import('./dashboard.jsx'), () => import('./member-portal/dashboard.jsx'), () => import('./TreasurerDashboard.jsx')];
+      pages.forEach((load) => load().catch(() => {}));
+    }, 800);
+    return () => clearTimeout(t);
+  }, [portal]);
+
   // Brand-new installation with no accounts yet → first-run setup.
   useEffect(() => {
     api.setupStatus()

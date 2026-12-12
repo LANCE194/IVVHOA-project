@@ -18,18 +18,18 @@ export default function MyAttendance() {
       <h1>My Attendance</h1>
       {error && <p style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
 
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20 }}>
-        <div className="card" style={{ flex: 1, textAlign: 'center' }}>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--ivgva-muted)', textTransform: 'uppercase' }}>Sessions</p>
-          <p style={{ margin: '4px 0 0', fontSize: 28, fontWeight: 700, color: 'var(--ivgva-green-dark)' }}>{records.length}</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginBottom: 20 }}>
+        <div className="card" style={{ textAlign: 'center', padding: '12px 6px' }}>
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--ivgva-muted)', textTransform: 'uppercase', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Sessions</p>
+          <p style={{ margin: '4px 0 0', fontSize: 'clamp(20px, 6vw, 28px)', fontWeight: 700, color: 'var(--ivgva-green-dark)' }}>{records.length}</p>
         </div>
-        <div className="card" style={{ flex: 1, textAlign: 'center' }}>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--ivgva-muted)', textTransform: 'uppercase' }}>Attended</p>
-          <p style={{ margin: '4px 0 0', fontSize: 28, fontWeight: 700, color: 'var(--ivgva-green-dark)' }}>{attended}</p>
+        <div className="card" style={{ textAlign: 'center', padding: '12px 6px' }}>
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--ivgva-muted)', textTransform: 'uppercase', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Attended</p>
+          <p style={{ margin: '4px 0 0', fontSize: 'clamp(20px, 6vw, 28px)', fontWeight: 700, color: 'var(--ivgva-green-dark)' }}>{attended}</p>
         </div>
-        <div className="card" style={{ flex: 1, textAlign: 'center' }}>
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--ivgva-muted)', textTransform: 'uppercase' }}>Rate</p>
-          <p style={{ margin: '4px 0 0', fontSize: 28, fontWeight: 700, color: 'var(--ivgva-green-dark)' }}>{rate}%</p>
+        <div className="card" style={{ textAlign: 'center', padding: '12px 6px' }}>
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--ivgva-muted)', textTransform: 'uppercase', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>Rate</p>
+          <p style={{ margin: '4px 0 0', fontSize: 'clamp(20px, 6vw, 28px)', fontWeight: 700, color: 'var(--ivgva-green-dark)' }}>{rate}%</p>
         </div>
       </div>
 

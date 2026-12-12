@@ -111,6 +111,6 @@ export default function FaceEnrollModal({ member, person, onClose, onSaved }) {
 
 const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 300 };
 const panel = {
-  background: 'var(--ivgva-panel)', color: 'var(--ivgva-navy)', borderRadius: 16, padding: 20, width: 460, maxWidth: '94vw',
+  background: 'var(--ivgva-panel)', color: 'var(--ivgva-navy)', borderRadius: 16, padding: 20, width: 460, maxWidth: '94vw', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto',
   border: '1px solid var(--ivgva-border)', boxShadow: 'var(--ivgva-shadow-elevated)'
 };
