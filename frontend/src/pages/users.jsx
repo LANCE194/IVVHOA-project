@@ -134,7 +134,7 @@ export default function Users() {
   const slipSite = siteUrl || 'Ask the HOA office for the website address';
 
   return (
-    <div style={{ padding: 24, maxWidth: 1100, margin: '0 auto' }}>
+    <div className="page page-wide">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div>
           <h1 style={{ margin: 0 }}>User Accounts</h1>
@@ -170,7 +170,7 @@ export default function Users() {
             <button className="btn-ghost" onClick={() => { if (window.confirm('Hide the temporary passwords? They cannot be shown again (you can still reset a password later).')) setSlips(null); }}>Dismiss</button>
           </div>
           <div className="table-wrapper" style={{ maxHeight: 300, overflow: 'auto' }}>
-            <table className="table">
+            <table className="table table-stack">
               <thead><tr><th>Member</th><th>Username</th><th>Temporary password</th></tr></thead>
               <tbody>
                 {slips.map((r) => (
@@ -261,7 +261,7 @@ export default function Users() {
       <div className="card" style={{ marginTop: 16 }}>
         <input className="input" placeholder="Search by name, email or role…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ maxWidth: 320, marginBottom: 12 }} />
         <div className="table-wrapper">
-          <table className="table">
+          <table className="table table-stack">
             <thead>
               <tr>
                 <th>Name</th>

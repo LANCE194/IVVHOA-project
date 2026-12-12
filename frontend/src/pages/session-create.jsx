@@ -42,7 +42,7 @@ export default function SessionCreate() {
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 560, margin: '0 auto' }}>
+    <div className="page page-narrow">
       <h1>Create Event</h1>
       <form onSubmit={handleSubmit} className="card">
         <DraftNotice restoredAt={draft.restoredAt} onDiscard={() => { draft.clear(); setForm(EMPTY_EVENT); }} />

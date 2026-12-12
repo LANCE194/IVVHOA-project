@@ -24,7 +24,7 @@ export default function AttendanceLiveLauncher() {
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 800, margin: '0 auto' }}>
+    <div className="page page-mid">
       <h1>Live Attendance</h1>
       {target.kind === 'none' && (
         <div className="card" style={{ padding: 20 }}>

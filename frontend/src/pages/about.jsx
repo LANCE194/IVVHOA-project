@@ -5,7 +5,7 @@ const APP_VERSION = '2.0.0';
 
 export default function About() {
   return (
-    <div style={{ padding: 24, maxWidth: 700, margin: '0 auto' }}>
+    <div className="page page-form">
       <h1 style={{ margin: 0 }}>About</h1>
       <p style={{ color: 'var(--ivgva-muted)', fontSize: 14 }}>
         Information about this application and its contributors.

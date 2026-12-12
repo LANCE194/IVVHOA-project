@@ -46,7 +46,7 @@ export default function MemberProfile() {
   if (!member) return <div style={{ padding: 24 }}>{error || 'Loading…'}</div>;
 
   return (
-    <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
+    <div className="page page-mid">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>

@@ -331,6 +331,7 @@ export default function AdminLayout() {
             transform: translateX(${mobileOpen ? '0' : '-100%'});
             width: var(--sidebar-width) !important;
             transition: transform 0.25s ease;
+            box-shadow: ${mobileOpen ? '4px 0 20px rgba(0, 0, 0, 0.3)' : 'none'};
           }
           .admin-content-area {
             margin-left: 0 !important;
@@ -518,11 +519,10 @@ export default function AdminLayout() {
       {/* Main Workspace Area */}
       <div className="admin-content-area">
         {/* Top Header Bar */}
-        <header style={{
+        <header className="admin-topbar" style={{
           height: 'var(--topbar-height)',
           background: 'var(--ivgva-panel)',
           borderBottom: '1px solid var(--ivgva-border)',
-          padding: '0 24px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -531,19 +531,20 @@ export default function AdminLayout() {
           zIndex: 30,
           boxShadow: 'var(--ivgva-shadow-card)'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+          <div className="topbar-left" style={{ display: 'flex', alignItems: 'center' }}>
             {/* Mobile Hamburger Button */}
             <button
               onClick={() => setMobileOpen(!mobileOpen)}
               style={{ padding: 8, display: 'none', color: 'var(--ivgva-navy)' }}
               className="btn-ghost mobile-hamburger-btn"
+              aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             >
               {mobileOpen ? <Icons.Close /> : <Icons.Menu />}
             </button>
 
             {/* Breadcrumb Title */}
-            <div>
-              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--ivgva-gray-500)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <div className="topbar-title">
+              <div className="topbar-portal" style={{ fontSize: 11, fontWeight: 600, color: 'var(--ivgva-gray-500)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                 Officer Portal · {ROLE_TITLES[user?.role] || 'Staff'}
               </div>
               <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0, color: 'var(--ivgva-navy)' }}>
@@ -553,7 +554,7 @@ export default function AdminLayout() {
           </div>
 
           {/* Quick Controls & User Profile Badge */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div className="topbar-right" style={{ display: 'flex', alignItems: 'center' }}>
             <Link to="/messages" className="btn-ghost" title={unread ? `${unread} unread message(s)` : 'Messages'} style={{ position: 'relative', padding: 8, display: 'flex', alignItems: 'center', color: 'var(--ivgva-navy)', borderRadius: '50%' }}>
               <Icons.Messages />
               {unread > 0 && (
@@ -569,15 +570,15 @@ export default function AdminLayout() {
               </Link>
             )}
 
-            <div style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
+            <div className="topbar-divider topbar-clock-part" style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
 
-            <LiveClock />
+            <div className="topbar-clock-part"><LiveClock /></div>
 
-            <div style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
+            <div className="topbar-divider" style={{ height: 24, width: 1, background: 'var(--ivgva-border)' }} />
 
             {/* User Session Badge */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div style={{
+              <div className="topbar-avatar" style={{
                 width: 34,
                 height: 34,
                 borderRadius: '50%',
@@ -593,7 +594,7 @@ export default function AdminLayout() {
                 {((user?.fullName || user?.username || user?.email)?.[0] || 'A').toUpperCase()}
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column' }} className="user-text-info">
+              <div className="user-text-info">
                 <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ivgva-navy)' }}>
                   {user?.fullName || user?.username || user?.email?.split('@')[0]}
                 </span>
@@ -609,7 +610,7 @@ export default function AdminLayout() {
                 title="Log Out"
               >
                 <Icons.LogOut />
-                <span>Logout</span>
+                <span className="topbar-logout-text">Logout</span>
               </button>
             </div>
           </div>
@@ -617,23 +618,52 @@ export default function AdminLayout() {
 
         {/* Responsive CSS for Topbar Elements */}
         <style>{`
+          .admin-topbar { padding: 0 24px; gap: 16px; }
+          .topbar-left { gap: 16px; min-width: 0; flex: 1 1 auto; }
+          .topbar-title { min-width: 0; }
+          .topbar-title > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .topbar-right { gap: 14px; flex-shrink: 0; }
+          .admin-topbar .btn, .admin-topbar .btn-outline, .admin-topbar .btn-ghost { width: auto; }
+          .user-text-info { display: flex; flex-direction: column; max-width: 160px; }
+          .user-text-info > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .admin-main { padding: 24px 24px 40px; }
+          .admin-main.is-messages { padding: 16px; --msgr-offset: calc(var(--topbar-height) + 32px); }
+          @media (max-width: 1360px) {
+            .live-clock-date, .live-clock-divider { display: none !important; }
+          }
+          @media (max-width: 1180px) {
+            .topbar-clock-part { display: none !important; }
+          }
           @media (max-width: 1024px) {
             .mobile-hamburger-btn { display: flex !important; }
           }
-          @media (max-width: 640px) {
+          @media (max-width: 820px) {
             .user-text-info { display: none; }
-            .topbar-live-btn span { display: none; }
+            .topbar-live-btn span, .topbar-logout-text { display: none; }
+            .topbar-divider { display: none; }
+            .admin-topbar { padding: 0 12px; gap: 8px; }
+            .topbar-left { gap: 6px; }
+            .topbar-right { gap: 8px; }
+            .admin-main { padding: 16px 14px 32px; }
+            .admin-main.is-messages { padding: 8px; --msgr-offset: calc(var(--topbar-height) + 16px); }
+          }
+          @media (max-width: 480px) {
+            .topbar-avatar, .topbar-portal { display: none !important; }
+            .topbar-live-btn { padding: 7px 10px !important; }
+            .admin-topbar .btn-outline { margin-left: 0 !important; }
+          }
+          @media (max-width: 400px) {
+            .admin-topbar h2 { font-size: 15px !important; }
+            .admin-main { padding: 12px 10px 28px; }
           }
         `}</style>
 
         {/* Page Content Output */}
-        <main style={{
+        <main className={`admin-main${isMessages ? ' is-messages' : ''}`} style={{
           flex: 1,
-          padding: isMessages ? '16px' : '24px 24px 40px',
           maxWidth: 1600,
           width: '100%',
-          margin: '0 auto',
-          '--msgr-offset': 'calc(var(--topbar-height) + 32px)'
+          margin: '0 auto'
         }}>
           <Outlet />
         </main>

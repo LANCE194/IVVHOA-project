@@ -102,7 +102,7 @@ export default function TreasurerDashboard() {
 
   if (loading) {
     return (
-      <div style={{ padding: '24px 32px', maxWidth: 1240, margin: '0 auto' }}>
+      <div className="page page-wide">
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 200 }}>
           <div style={{ 
             width: 44, height: 44, border: '4px solid var(--ivgva-border-strong)', 
@@ -114,7 +114,7 @@ export default function TreasurerDashboard() {
   }
 
   return (
-    <div style={{ padding: '24px 32px 64px', maxWidth: 1240, margin: '0 auto' }}>
+    <div className="page page-wide">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <div>
           <h1 style={{ margin: 0 }}>Dashboard</h1>
@@ -123,7 +123,7 @@ export default function TreasurerDashboard() {
 
       {error && <p style={{ color: 'var(--ivgva-danger)' }}>{error}</p>}
 
-      <div style={{
+      <div className="stat-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
         gap: 14,

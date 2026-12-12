@@ -22,7 +22,7 @@ export default function MyQr() {
   }, []);
 
   return (
-    <div style={{ padding: 24, maxWidth: 480, margin: '0 auto' }}>
+    <div className="page page-pass">
       <h1>My QR Code</h1>
       {error && <p style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
 

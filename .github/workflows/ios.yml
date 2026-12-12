@@ -1,0 +1,60 @@
+# Builds the iPhone/iPad app on a GitHub Mac (no Mac needed at home).
+# Download the .ipa from the run's "Artifacts" section, then install it with
+# Sideloadly or AltStore (see README: "Phone app"). Run it by hand from the
+# Actions tab, or it runs by itself when mobile/ios changes on main.
+name: iOS app
+
+on:
+  workflow_dispatch:
+    inputs:
+      website_url:
+        description: Website the app opens
+        default: https://ivvhoa.onrender.com
+  push:
+    branches: [main]
+    paths: ['mobile/ios/**', '.github/workflows/ios.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      WEBSITE_URL: ${{ github.event.inputs.website_url || 'https://ivvhoa.onrender.com' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate the Xcode project
+        working-directory: mobile/ios
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build the app (unsigned; Sideloadly/AltStore sign it with your Apple ID)
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -project IVVHOA.xcodeproj -scheme IVVHOA -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} WEBSITE_URL="$WEBSITE_URL" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 60
+
+      - name: Package the .ipa
+        working-directory: mobile/ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/IVVHOA.app Payload/
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Payload/IVVHOA.app/Info.plist)
+          echo "Version $VERSION (build ${{ github.run_number }})"
+          /usr/libexec/PlistBuddy -c 'Print IVVHOAWebsiteURL' Payload/IVVHOA.app/Info.plist
+          zip -qry IVVHOA-AttendTrack.ipa Payload
+          ls -l IVVHOA-AttendTrack.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IVVHOA-AttendTrack-iOS
+          path: mobile/ios/IVVHOA-AttendTrack.ipa
+          retention-days: 90

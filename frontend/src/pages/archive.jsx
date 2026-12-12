@@ -97,7 +97,7 @@ export default function Archive() {
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
+    <div className="page page-mid">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <h1 style={{ margin: 0 }}>Archive</h1>
         <button className="btn" onClick={handleImportClick} disabled={uploadState === 'loading'} style={{ minWidth: 140 }}>
@@ -113,7 +113,7 @@ export default function Archive() {
       </div>
 
       <h3 style={{ marginBottom: 8 }}>Archived Reports</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
+      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: 0 }}>
         Every Reports download (Attendance, Penalties, Contributions, Combined — csv, pdf, excel, word) is automatically saved here with Download and Delete. Old files can also be imported manually for safekeeping.
       </p>
 

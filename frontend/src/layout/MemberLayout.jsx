@@ -187,6 +187,11 @@ export default function MemberLayout() {
           justify-content: center;
         }
 
+        /* Tablets and computers: keep the tabs together in the middle. */
+        @media (min-width: 900px) {
+          .member-bottom-nav { padding-left: max(8px, calc((100% - 760px) / 2)); padding-right: max(8px, calc((100% - 760px) / 2)); }
+        }
+
         @media (max-width: 480px) {
           .member-tab-link { font-size: 9.5px; gap: 2px; }
           .tab-icon-wrapper { width: 30px !important; height: 30px !important; }

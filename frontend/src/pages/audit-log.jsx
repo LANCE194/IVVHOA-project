@@ -104,11 +104,11 @@ export default function AuditLog() {
   }, []);
 
   return (
-    <div style={{ padding: 24, maxWidth: 1000, margin: '0 auto' }}>
+    <div className="page page-wide">
       <h1>Audit Log</h1>
       {error && <p style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 }}>
+        <table className="table-stack" style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: 13 }}>
           <colgroup>
             <col style={{ width: '18%' }} />
             <col style={{ width: '16%' }} />

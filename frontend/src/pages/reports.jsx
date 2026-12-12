@@ -718,12 +718,12 @@ function OptionSelect({ options, value, onChange, placeholder, getId, getLabel }
 
 function DateRangeFields({ from, to, onFromChange, onToChange }) {
   return (
-    <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-      <div style={{ flex: 1 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+      <div style={{ flex: '1 1 150px', minWidth: 0 }}>
         <label style={{ fontSize: 13, fontWeight: 600 }}>From</label>
         <input type="date" className="input" value={from} onChange={(e) => onFromChange(e.target.value)} style={{ marginTop: 6, width: '100%' }} />
       </div>
-      <div style={{ flex: 1 }}>
+      <div style={{ flex: '1 1 150px', minWidth: 0 }}>
         <label style={{ fontSize: 13, fontWeight: 600 }}>To</label>
         <input type="date" className="input" value={to} onChange={(e) => onToChange(e.target.value)} style={{ marginTop: 6, width: '100%' }} />
       </div>
@@ -864,7 +864,7 @@ function AttendanceReportCard({ sessions }) {
   return (
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Attendance Report</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
+      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: 6 }}>
         Downloads are automatically saved to Archive with Download and Delete.
       </p>
       <label style={{ fontSize: 13, fontWeight: 600 }}>Event</label>
@@ -996,7 +996,7 @@ function PenaltiesReportCard({ sessions }) {
   return (
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Penalties Report</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
+      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: 6 }}>
         Full log of all penalties charged, including paid/unpaid status. Downloads are automatically saved to Archive with Download and Delete.
       </p>
       <label style={{ fontSize: 13, fontWeight: 600 }}>Event</label>
@@ -1366,7 +1366,7 @@ function ContributionsReportCard() {
   return (
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Contributions Report</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
+      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: 6 }}>
         Contribution records with payment status per purpose. Downloads are automatically saved to Archive with Download and Delete.
       </p>
 
@@ -1504,7 +1504,7 @@ function CombinedReportCard({ sessions }) {
   return (
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Combined Report</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
+      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: 6 }}>
         Attendance and Penalties together in a single file, filtered the same way. Downloads are automatically saved to Archive with Download and Delete.
       </p>
       <label style={{ fontSize: 13, fontWeight: 600 }}>Event</label>
@@ -1618,7 +1618,7 @@ function BackupCard() {
   return (
     <div className="card" style={{ marginBottom: 16 }}>
       <h3 style={{ marginTop: 0 }}>Backup — Export / Import</h3>
-      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: -8 }}>
+      <p style={{ fontSize: 13, color: 'var(--ivgva-muted)', marginTop: 6 }}>
         Export saves the full database as a single .xlsx file you can store anywhere. Import restores from a
         previously exported .xlsx file — a safety copy of your current data is made automatically first.
       </p>
@@ -1681,7 +1681,7 @@ const REPORT_TABS = [
 
 function TabBar({ activeTab, onTabChange }) {
   return (
-    <div style={{ display: 'flex', gap: 8, marginBottom: 20, borderBottom: '1px solid var(--ivgva-border, #3a2f22)', paddingBottom: 12 }}>
+    <div className="tab-bar" style={{ marginBottom: 20, borderBottom: '1px solid var(--ivgva-border, #3a2f22)', paddingBottom: 12 }}>
       {REPORT_TABS.map((tab) => {
         const active = tab.id === activeTab;
         return (
@@ -1716,7 +1716,7 @@ export default function Reports() {
   }, []);
 
   return (
-    <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
+    <div className="page page-mid">
       <h1>Reports</h1>
       {sessionsError && <p style={{ fontSize: 12, color: 'var(--ivgva-danger)' }}>{sessionsError}</p>}
 

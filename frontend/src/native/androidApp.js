@@ -1,7 +1,7 @@
-// Inside the IVVHOA Android app (mobile/android), the page runs in a WebView
-// that can't save <a download> files or run window.print() by itself. The app
-// provides window.IVVHOAAndroid; this hands those two jobs to it. In browsers
-// and the desktop app nothing here runs.
+// Inside the IVVHOA phone apps (mobile/android, and mobile/ios which provides
+// the same object), the page runs in a WebView that can't save <a download>
+// files or run window.print() by itself. The app provides window.IVVHOAAndroid;
+// this hands those two jobs to it. In browsers and the desktop app nothing here runs.
 export const inAndroidApp = () => typeof window !== 'undefined' && !!window.IVVHOAAndroid;
 
 function blobToBase64(blob) {

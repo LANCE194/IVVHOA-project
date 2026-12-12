@@ -641,7 +641,7 @@ function SessionAttendanceModal({ session, onClose }) {
                 overflow: "hidden",
               }}
             >
-              <table className="table" style={{ margin: 0 }}>
+              <table className="table table-stack" style={{ margin: 0 }}>
                 <thead>
                   <tr>
                     <th>Member</th>
@@ -742,7 +742,7 @@ function SessionTable({
 }) {
   return (
     <div className="table-wrapper">
-      <table className="table">
+      <table className="table table-stack">
         <thead>
           <tr>
             <th>Event</th>
@@ -975,7 +975,7 @@ export default function SessionManageList() {
 
   return (
     <div
-      style={{ padding: "24px 32px 64px", maxWidth: 1200, margin: "0 auto" }}
+      className="page page-wide"
     >
       <div
         style={{

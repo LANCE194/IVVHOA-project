@@ -79,7 +79,7 @@ export default function Settings() {
   const currentSize = values.ui_font_size || '14';
 
   return (
-    <div style={{ padding: 24, maxWidth: 700, margin: '0 auto' }}>
+    <div className="page page-form">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
         <h1 style={{ margin: 0 }}>Settings</h1>
         {canEditFontSize && (

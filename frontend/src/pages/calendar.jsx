@@ -15,7 +15,7 @@ export default function Calendar() {
   }, []);
 
   return (
-    <div style={{ padding: 24, maxWidth: 900, margin: '0 auto' }}>
+    <div className="page page-mid">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
         <h1>Event Calendar</h1>
       </div>

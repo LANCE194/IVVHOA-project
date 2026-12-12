@@ -180,7 +180,7 @@ export default function Dashboard() {
   const maxCount = Math.max(1, ...monthlyBuckets.map((b) => b.count));
 
   return (
-    <div style={{ padding: '24px 32px 64px', maxWidth: 1240, margin: '0 auto' }}>
+    <div className="page page-wide">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <div>
           <h1 style={{ margin: 0 }}>Dashboard</h1>
@@ -189,7 +189,7 @@ export default function Dashboard() {
 
       {error && <p style={{ color: 'var(--ivgva-danger)' }}>{error}</p>}
 
-      <div style={{
+      <div className="stat-grid" style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
         gap: 14,

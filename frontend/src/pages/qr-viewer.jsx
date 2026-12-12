@@ -73,7 +73,7 @@ export default function QrViewer() {
 
   if (printAllEntries) {
     return (
-      <div style={{ padding: 24, maxWidth: 1000, margin: '0 auto' }}>
+      <div className="page page-wide">
         <h1 className="qr-print-hide-on-print">QR Viewer</h1>
         {error && <p className="qr-print-hide-on-print" style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
         <PrintAllView entries={printAllEntries} onClose={() => setPrintAllEntries(null)} />
@@ -82,7 +82,7 @@ export default function QrViewer() {
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 600, margin: '0 auto' }}>
+    <div className="page page-narrow">
       <style>{`
         @media print {
           body * { visibility: hidden; }

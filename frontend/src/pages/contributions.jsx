@@ -133,7 +133,7 @@ export default function Contributions() {
   const pageRows = flatRows.slice(startRowIdx, startRowIdx + PAGE_SIZE);
 
   return (
-    <div style={{ padding: 24, maxWidth: 1000, margin: "0 auto" }}>
+    <div className="page page-wide">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
         <h1 style={{ margin: 0, fontSize: 18 }}>Contributions</h1>
         {(admin || user?.role === "treasurer") && (
@@ -176,7 +176,7 @@ export default function Contributions() {
 
       {/* Table */}
       <div className="table-wrapper">
-        <table className="table" style={{ minWidth: 800 }}>
+        <table className="table table-stack" style={{ minWidth: 800 }}>
           <thead>
             <tr>
               <th>Member</th>

@@ -82,7 +82,7 @@ export default function MemberManage() {
   }
 
   return (
-    <div style={{ padding: 24, maxWidth: 560, margin: '0 auto' }}>
+    <div className="page page-narrow">
       <h1>{isEdit ? 'Edit Member' : 'Add Member'}</h1>
 
       <form onSubmit={handleSubmit} className="card" style={{ marginBottom: 16 }}>

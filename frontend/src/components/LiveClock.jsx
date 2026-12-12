@@ -22,7 +22,7 @@ export default function LiveClock() {
   });
 
   return (
-    <div style={{
+    <div className="live-clock" style={{
       display: 'flex',
       alignItems: 'center',
       gap: 10,
@@ -40,15 +40,15 @@ export default function LiveClock() {
       </svg>
 
       {/* Time */}
-      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ivgva-navy)', letterSpacing: '0.3px' }}>
+      <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--ivgva-navy)', letterSpacing: '0.3px', whiteSpace: 'nowrap' }}>
         {time}
       </span>
 
       {/* Divider */}
-      <span style={{ width: 1, height: 16, background: 'var(--ivgva-border)' }} />
+      <span className="live-clock-divider" style={{ width: 1, height: 16, background: 'var(--ivgva-border)' }} />
 
       {/* Date */}
-      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--ivgva-gray)' }}>
+      <span className="live-clock-date" style={{ fontSize: 12, fontWeight: 600, color: 'var(--ivgva-gray)', whiteSpace: 'nowrap' }}>
         {date}
       </span>
     </div>

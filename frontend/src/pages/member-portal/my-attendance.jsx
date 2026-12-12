@@ -14,7 +14,7 @@ export default function MyAttendance() {
   const rate = records.length > 0 ? Math.round((attended / records.length) * 100) : 0;
 
   return (
-    <div style={{ padding: 24, maxWidth: 800, margin: '0 auto' }}>
+    <div className="page page-member">
       <h1>My Attendance</h1>
       {error && <p style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
 
@@ -34,7 +34,7 @@ export default function MyAttendance() {
       </div>
 
       <div className="card" style={{ padding: 0 }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
+        <table className="table-stack" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
           <thead>
             <tr style={{ textAlign: 'left', borderBottom: '2px solid var(--ivgva-border)' }}>
               <th style={{ padding: '10px 8px' }}>Session</th>

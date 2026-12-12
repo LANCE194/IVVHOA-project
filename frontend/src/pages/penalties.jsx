@@ -245,7 +245,7 @@ export default function Penalties() {
     : undefined;
 
   return (
-    <div style={{ padding: 24, maxWidth: 1000, margin: "0 auto" }}>
+    <div className="page page-wide">
       <div
         style={{
           display: "flex",
@@ -303,7 +303,7 @@ export default function Penalties() {
       </div>
 
       <div className="table-wrapper" style={{ marginTop: 24 }}>
-        <table className="table" style={{ minWidth: 800 }}>
+        <table className="table table-stack" style={{ minWidth: 800 }}>
           <thead>
             <tr>
               <th>Member</th>

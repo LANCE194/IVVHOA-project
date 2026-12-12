@@ -150,8 +150,21 @@ see the same data through Turso.
   `K:\android-build-tools`; `-WebsiteUrl https://…` if the website moves). The first build makes the signing key
   `mobile\android\ivvhoa-release.jks` + `keystore.properties` (not in git). **Back them up**: every update must be
   signed with the same key. Raise `versionCode` in `mobile/android/app/build.gradle` for each new APK.
-* **iPhone / iPad:** open the website in Safari → Share → **Add to Home Screen**. (A real App Store app needs a Mac
-  and an Apple Developer account.)
+* **iPhone / iPad app (`mobile/ios`):** the same app for iOS 14 or newer (iPhone 6s and every later model, and
+  iPads). It has the camera (QR / face check-in), uploads, saving files (Files app → *On My iPhone → IVVHOA*, plus
+  the share sheet) and printing / Save as PDF. Apple only builds iPhone apps on a Mac, so GitHub builds it:
+  on GitHub open **Actions → iOS app → Run workflow** (it also runs when `mobile/ios` changes on main). When it
+  finishes, download **IVVHOA-AttendTrack-iOS** from the run's *Artifacts* and unzip it to get
+  `IVVHOA-AttendTrack.ipa`. Then install it with one of these:
+  * **Free:** [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io) on a Windows PC. Plug in the
+    iPhone, drop in the `.ipa` and sign in with any Apple ID. On the iPhone, trust it under *Settings → General →
+    VPN & Device Management* (and turn on *Developer Mode* on iOS 16+). A free Apple ID's signature lasts
+    **7 days** (re-sign with Sideloadly/AltStore, which keeps the data) and allows 3 apps per iPhone.
+  * **Every iPhone, no expiry:** a paid Apple Developer account ($99/year) lets you send it to anyone with
+    **TestFlight** or the App Store (bundle id `com.ivvhoa.attendtrack`).
+  * **Nothing to install:** open the website in Safari → Share → **Add to Home Screen**.
+  The website it opens is `WEBSITE_URL` in `mobile/ios/project.yml` (or the *Run workflow* box). On a Mac:
+  `brew install xcodegen && cd mobile/ios && xcodegen generate && open IVVHOA.xcodeproj`.
 * **Officers on the phone:** the website has `OFFICERS_ONLINE=true`, so officers sign in there too. An officer
   account that still has its factory password is refused online; change it on the desktop app first. Linking
   the cloud database, restoring backups and deleting all members/events stay desktop-only.

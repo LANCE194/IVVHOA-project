@@ -58,7 +58,7 @@ export default function SessionManage() {
   if (!session) return <div style={{ padding: 24 }}>{error || 'Loading…'}</div>;
 
   return (
-    <div style={{ padding: 24, maxWidth: 700, margin: '0 auto' }}>
+    <div className="page page-form">
       <h1>Manage Event</h1>
       <SessionHeader session={session} />
 

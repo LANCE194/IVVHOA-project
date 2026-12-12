@@ -175,7 +175,7 @@ export default function MembersList() {
 
   if (printAllEntries) {
     return (
-      <div style={{ padding: 24, maxWidth: 1000, margin: '0 auto' }}>
+      <div className="page page-wide">
         <h1 className="qr-print-hide-on-print">Members</h1>
         {error && <p className="qr-print-hide-on-print" style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
         <PrintAllView entries={printAllEntries} onClose={() => setPrintAllEntries(null)} />
@@ -190,7 +190,7 @@ export default function MembersList() {
   const visibleMembers = filteredMembers.slice(startIndex, startIndex + PAGE_SIZE);
 
   return (
-    <div style={{ padding: 24, maxWidth: 1100, margin: '0 auto' }}>
+    <div className="page page-wide">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
         <h1 style={{ margin: 0 }}>Members</h1>
       </div>
@@ -198,17 +198,17 @@ export default function MembersList() {
       {error && <p style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', }}>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flex: '1 1 260px', minWidth: 0 }}>
           <input
             className="input"
             placeholder="Search members…"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setCurrentPage(1); }}
-            style={{ maxWidth: 320 }}
+            style={{ maxWidth: 320, minWidth: 0 }}
           />
-         <span style={{fontSize: 13, color: 'var(--ivgva-muted)' }}>{filteredMembers.length} member(s)</span>
+         <span style={{fontSize: 13, color: 'var(--ivgva-muted)', whiteSpace: 'nowrap' }}>{filteredMembers.length} member(s)</span>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="action-bar" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           {admin && members.length > 0 && (
             <button
               className="btn-outline"
@@ -311,7 +311,7 @@ export default function MembersList() {
       />
 
       <div className="table-wrapper">
-        <table className="table">
+        <table className="table table-stack">
           <thead>
             <tr>
               <th>Member</th>
@@ -336,7 +336,7 @@ export default function MembersList() {
                   </span>
                 </td>
                 <td>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     {admin && (
                       <button className="btn-outline" style={{ padding: '0.2em 0.7em', fontSize: '0.857em', flexShrink: 0 }} onClick={() => handleViewQr(m)}>
                         QR View

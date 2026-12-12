@@ -11,7 +11,7 @@ export default function MyCalendar() {
   }, []);
 
   return (
-    <div style={{ padding: 24, maxWidth: 600, margin: '0 auto' }}>
+    <div className="page page-narrow">
       <h1>Upcoming Sessions</h1>
       {error && <p style={{ color: 'var(--ivgva-red)' }}>{error}</p>}
       <CalendarWidget sessions={sessions} />

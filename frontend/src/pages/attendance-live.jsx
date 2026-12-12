@@ -347,7 +347,7 @@ export default function AttendanceLive() {
   const feedbackStyle = feedback ? FEEDBACK_STYLES[feedback.kind] : null;
 
   return (
-    <div style={{ padding: 24, maxWidth: 1000, margin: '0 auto' }}>
+    <div className="page page-wide">
       <h1>Live Attendance</h1>
       <SessionHeader session={session} />
 

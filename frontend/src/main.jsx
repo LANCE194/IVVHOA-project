@@ -5,10 +5,12 @@ import './assets/palette.css';
 import { installProtection } from './security/protect.js';
 import { pruneLocalDrafts } from './hooks/useDraft.js';
 import { installAndroidBridge } from './native/androidApp.js';
+import { installTableLabels } from './utils/tableLabels.js';
 
 // Production builds only: development keeps the browser tools available.
 pruneLocalDrafts();
 installAndroidBridge();
+installTableLabels();
 installProtection({ enabled: import.meta.env.PROD && import.meta.env.VITE_ALLOW_DEVTOOLS !== 'true' });
 
 ReactDOM.createRoot(document.getElementById('root')).render(
