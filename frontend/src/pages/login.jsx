@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, homePathFor } from '../context/AuthContext.jsx';
 import { api } from '../api/client.js';
 import logo from '../assets/village-removebg-preview.png';
+import GetTheApp from '../components/GetTheApp.jsx';
 
 export default function Login() {
   const { login, notice, portal } = useAuth();
@@ -151,6 +152,7 @@ export default function Login() {
             </div>
           )}
 
+          <GetTheApp />
         </div>
       </div>
     </div>

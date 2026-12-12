@@ -34,4 +34,8 @@ $dist = Join-Path $here '..\..\dist'
 New-Item -ItemType Directory -Force $dist | Out-Null
 $apk = Join-Path $dist 'IVVHOA-AttendTrack.apk'
 Copy-Item (Join-Path $here 'app\build\outputs\apk\release\app-release.apk') $apk -Force
+# The website's "Download for Android" button serves this copy (commit it).
+$web = Join-Path $here '..\..\frontend\public\downloads'
+New-Item -ItemType Directory -Force $web | Out-Null
+Copy-Item $apk (Join-Path $web 'IVVHOA-AttendTrack.apk') -Force
 Write-Host "APK ready: $((Resolve-Path $apk).Path)"

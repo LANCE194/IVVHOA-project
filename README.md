@@ -144,7 +144,9 @@ upload.
 The phone app opens the website (https://ivvhoa.onrender.com), so phones, the website and the desktop app all
 see the same data through Turso.
 
-* **Android:** install `dist\IVVHOA-AttendTrack.apk` (allow "Install unknown apps"). It has the camera (QR / face
+* **Android:** phones tap **Download for Android** under *Get the app* on the website's sign-in page, or install
+  `dist\IVVHOA-AttendTrack.apk` directly (allow "Install unknown apps"). The build script also copies it to
+  `frontend/public/downloads/` for the website's button: commit that copy and push to update the download. It has the camera (QR / face
   check-in), file uploads, saving reports to *Downloads/IVVHOA*, and printing / *Save as PDF*.
   Build it with `powershell -ExecutionPolicy Bypass -File mobile\android\build-apk.ps1` (tools in
   `K:\android-build-tools`; `-WebsiteUrl https://…` if the website moves). The first build makes the signing key
